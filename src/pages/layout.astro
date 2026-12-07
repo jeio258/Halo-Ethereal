@@ -4,8 +4,8 @@
 // 契约声明见 <html th:fragment="html (head, content)">，构建后输出 templates/layout.html。
 // 该模板仅作为插件页的兜底外壳，复用全局样式 + 导航栏 + 页脚；侧边栏小组件、
 // banner、Swup 过渡、访客样式覆盖等不在契约范围内（契约只传 head / content 两个槽位）。
-import Navbar from "../components/Navbar.astro";
-import Footer from "../components/Footer.astro";
+import Navbar from "../components/nav/Navbar.astro";
+import Footer from "../components/footer/Footer.astro";
 import {
   DEFAULT_THEME,
   LIGHT_MODE,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Hit, SearchResult } from "../types/searchResult";
-  import { t } from "../utils/i18n";
+  import type { Hit, SearchResult } from "../../types/searchResult";
+  import { t } from "../../utils/i18n";
 
   let keywordDesktop = $state("");
   let keywordMobile = $state("");
