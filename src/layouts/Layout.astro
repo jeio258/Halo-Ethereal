@@ -77,6 +77,11 @@ const i18nInlineScript = `<script th:inline="javascript">
     "display.sakura": \`[(#{display.sakura})]\`,
     "nav.language": \`[(#{nav.language})]\`,
     "nav.lightDark": \`[(#{nav.lightDark})]\`,
+    "nav.login": \`[(#{nav.login})]\`,
+    "nav.account": \`[(#{nav.account})]\`,
+    "nav.userCenter": \`[(#{nav.userCenter})]\`,
+    "nav.admin": \`[(#{nav.admin})]\`,
+    "nav.logout": \`[(#{nav.logout})]\`,
     "widget.music.noPlaying": \`[(#{widget.music.noPlaying})]\`,
     "widget.music.lyrics": \`[(#{widget.music.lyrics})]\`,
     "widget.music.volume": \`[(#{widget.music.volume})]\`,
@@ -94,12 +99,29 @@ const i18nInlineScript = `<script th:inline="javascript">
     "widget.music.progress": \`[(#{widget.music.progress})]\`,
     "widget.music.noCover": \`[(#{widget.music.noCover})]\`,
     "widget.music.cover": \`[(#{widget.music.cover})]\`,
-    "widget.weather.loading": \`[(#{widget.weather.loading})]\`,
     "widget.weather.error": \`[(#{widget.weather.error})]\`,
-    "widget.weather.noKey": \`[(#{widget.weather.noKey})]\`,
-    "widget.weather.updated": \`[(#{widget.weather.updated})]\`,
+    "widget.weather.dateFormat": \`[(#{widget.weather.dateFormat})]\`,
     "widget.weather.humidity": \`[(#{widget.weather.humidity})]\`,
-    "widget.weather.busy": \`[(#{widget.weather.busy})]\`,
+    "widget.weather.fetching": \`[(#{widget.weather.fetching})]\`,
+    "widget.weather.gps": \`[(#{widget.weather.gps})]\`,
+    "widget.weather.gpsLocating": \`[(#{widget.weather.gpsLocating})]\`,
+    "widget.weather.gpsDenied": \`[(#{widget.weather.gpsDenied})]\`,
+    "widget.weather.gpsUnsupported": \`[(#{widget.weather.gpsUnsupported})]\`,
+    "widget.weather.gpsClear": \`[(#{widget.weather.gpsClear})]\`,
+    "widget.weather.currentLoc": \`[(#{widget.weather.currentLoc})]\`,
+    "widget.weather.noCity": \`[(#{widget.weather.noCity})]\`,
+    "widget.weather.locFail": \`[(#{widget.weather.locFail})]\`,
+    "widget.weather.wind": \`[(#{widget.weather.wind})]\`,
+    "widget.weather.condSunny": \`[(#{widget.weather.condSunny})]\`,
+    "widget.weather.condPartlyCloudy": \`[(#{widget.weather.condPartlyCloudy})]\`,
+    "widget.weather.condCloudy": \`[(#{widget.weather.condCloudy})]\`,
+    "widget.weather.condOvercast": \`[(#{widget.weather.condOvercast})]\`,
+    "widget.weather.condFog": \`[(#{widget.weather.condFog})]\`,
+    "widget.weather.condDrizzle": \`[(#{widget.weather.condDrizzle})]\`,
+    "widget.weather.condRain": \`[(#{widget.weather.condRain})]\`,
+    "widget.weather.condShowerRain": \`[(#{widget.weather.condShowerRain})]\`,
+    "widget.weather.condSnow": \`[(#{widget.weather.condSnow})]\`,
+    "widget.weather.condThunder": \`[(#{widget.weather.condThunder})]\`,
     "widget.popularPosts.loading": \`[(#{widget.popularPosts.loading})]\`,
     "widget.popularPosts.empty": \`[(#{widget.popularPosts.empty})]\`,
     "widget.popularPosts.noTitle": \`[(#{widget.popularPosts.noTitle})]\`,
@@ -269,10 +291,20 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
       // 全局 i18n 助手（单一来源）：供各页面内联脚本与 Svelte 组件共用，
       // 避免多处重复实现（历史各脚本自带的 t() 已陆续收敛到此）。
       (function () {
+        // 词条可用性判定（全站唯一一处）：
+        //  · 未命中 → Thymeleaf 原样输出 ??key_locale??（messages 里没有该 key）
+        //  · 内联语法未被解析 → 值里残留 #{...}
+        // 两种情况都必须回落调用方兜底文案，否则界面直接把占位符显示给访客
+        var usableMessage = function (value) {
+          if (!value) return false;
+          if (value.indexOf("#{") !== -1) return false;
+          if (value.charAt(0) === "?" && value.slice(-2) === "??") return false;
+          return true;
+        };
         var read = function (key, fallback) {
           var res = window.i18nResources || {};
           var value = res[key];
-          return value && value.indexOf("#{") === -1 ? value : fallback;
+          return usableMessage(value) ? value : fallback;
         };
         window.__etherealI18n = read;
         // 语言标签归一化：zh-tw/zh-hant → zh-TW，zh* → zh-CN，其余 → en
@@ -288,6 +320,185 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
         window.__etherealSetLanguage = function (lang) {
           document.cookie =
             "language=" + lang + "; path=/; max-age=31536000; samesite=Lax";
+        };
+        // 腾讯位置服务共享能力：JSONP 通道与 IP 定位缓存（adcode + ad_info）由
+        // 天气小组件与欢迎弹窗共用——两者原本各写一份逐行相同的实现，且共用同一个
+        // sessionStorage key，收敛到此才能保证读写语义（TTL / 过期清理）一致。
+        // 腾讯该 API 无 CORS 头，浏览器 fetch 会被拦，JSONP 是纯前端唯一通道。
+        var TENCENT_BASE = "https://apis.map.qq.com/ws";
+        var TENCENT_IP_KEY = "weather_ip_cache";
+        var TENCENT_IP_TTL = 4 * 60 * 60 * 1000;
+        var jsonpSeq = 0;
+        window.__etherealTencent = {
+          base: TENCENT_BASE,
+          ipKey: TENCENT_IP_KEY,
+          jsonp: function (url) {
+            return new Promise(function (resolve, reject) {
+              var cbName = "__ethereal_tencent_cb_" + ++jsonpSeq;
+              var sep = url.indexOf("?") === -1 ? "?" : "&";
+              var script = document.createElement("script");
+              var timer;
+              function cleanup() {
+                clearTimeout(timer);
+                try {
+                  delete window[cbName];
+                } catch (e) {
+                  window[cbName] = undefined;
+                }
+                if (script.parentNode) script.parentNode.removeChild(script);
+              }
+              timer = setTimeout(function () {
+                reject(new Error("JSONP timeout"));
+                cleanup();
+              }, 10000);
+              script.onerror = function () {
+                reject(new Error("JSONP request failed"));
+                cleanup();
+              };
+              window[cbName] = function (data) {
+                resolve(data);
+                cleanup();
+              };
+              script.src = url + sep + "callback=" + cbName;
+              document.head.appendChild(script);
+            });
+          },
+          // 过期项顺手清掉，避免 sessionStorage 里堆无效条目
+          readIp: function () {
+            try {
+              var raw = sessionStorage.getItem(TENCENT_IP_KEY);
+              if (!raw) return null;
+              var d = JSON.parse(raw);
+              if (Date.now() - d.t > TENCENT_IP_TTL) {
+                sessionStorage.removeItem(TENCENT_IP_KEY);
+                return null;
+              }
+              return d;
+            } catch (e) {
+              return null;
+            }
+          },
+          writeIp: function (adcode, adInfo) {
+            try {
+              sessionStorage.setItem(
+                TENCENT_IP_KEY,
+                JSON.stringify({
+                  adcode: String(adcode || ""),
+                  ad_info: adInfo || null,
+                  t: Date.now(),
+                }),
+              );
+            } catch (e) {}
+          },
+        };
+        // 共享请求层：单次 8s 超时 + 非 2xx 判失败。天气、欢迎弹窗等所有前端外部请求
+        // 都走这一份实现，避免各组件各写一套「超时/状态码/JSON 解析」规则而彼此漂移。
+        window.__etherealHttp = {
+          json: function (url) {
+            var ctrl = new AbortController();
+            var timer = setTimeout(function () {
+              ctrl.abort();
+            }, 8000);
+            function done() {
+              clearTimeout(timer);
+            }
+            return fetch(url, { signal: ctrl.signal }).then(
+              function (res) {
+                if (!res.ok) {
+                  done();
+                  throw new Error("HTTP " + res.status);
+                }
+                return res.json().then(
+                  function (json) {
+                    done();
+                    return json;
+                  },
+                  function (err) {
+                    done();
+                    throw err;
+                  },
+                );
+              },
+              function (err) {
+                done();
+                throw err;
+              },
+            );
+          },
+        };
+        // 共享 IP 定位：腾讯链路（需 Key）与免 Key 双源链路各一份实现，
+        // 天气小组件与欢迎弹窗共用——两处此前各写一份，行为迟早不一致。
+        window.__etherealGeo = {
+          // 腾讯 IP 定位（JSONP，需 Key），成功返回 ad_info（含 nation/province/city/district/adcode）
+          tencentAdInfo: function (key) {
+            if (!key || !window.__etherealTencent) {
+              return Promise.reject(new Error("tencent ip unavailable"));
+            }
+            return window.__etherealTencent
+              .jsonp(
+                window.__etherealTencent.base +
+                  "/location/v1/ip?key=" +
+                  key +
+                  "&output=jsonp",
+              )
+              .then(function (data) {
+                var info =
+                  data &&
+                  data.status === 0 &&
+                  data.result &&
+                  data.result.ad_info;
+                if (!info) throw new Error("tencent ip miss");
+                return info;
+              });
+          },
+          // 免 Key IP 定位（api.ip.sb → ipwho.is 双源），返回经纬度与地名；
+          // 英文地名再用 open-meteo geocoding 回译中文（与天气小组件同口径），
+          // 回译失败保留原名，不阻断调用方。
+          ipLocate: function () {
+            function fromIp(url, read) {
+              return window.__etherealHttp.json(url).then(function (j) {
+                var loc = read(j);
+                if (!loc || loc.lat == null || loc.lon == null) {
+                  throw new Error("ip geo miss");
+                }
+                return loc;
+              });
+            }
+            return fromIp("https://api.ip.sb/geoip", function (j) {
+              return {
+                lat: j && j.latitude,
+                lon: j && j.longitude,
+                city: (j && (j.city || j.region)) || "",
+              };
+            })
+              .catch(function () {
+                return fromIp("https://ipwho.is/", function (j) {
+                  if (!j || !j.success) return null;
+                  return {
+                    lat: j.latitude,
+                    lon: j.longitude,
+                    city: j.city || j.region || "",
+                  };
+                });
+              })
+              .then(function (loc) {
+                if (!loc.city) return loc;
+                return window.__etherealHttp
+                  .json(
+                    "https://geocoding-api.open-meteo.com/v1/search?name=" +
+                      encodeURIComponent(loc.city) +
+                      "&count=1&language=zh&format=json",
+                  )
+                  .then(function (g) {
+                    var hit = g && g.results && g.results[0];
+                    if (hit && hit.name) loc.name = hit.name;
+                    return loc;
+                  })
+                  .catch(function () {
+                    return loc;
+                  });
+              });
+          },
         };
         // 大数格式化：中文站以「万」为单位（÷10000），英文站以 k 为单位（÷1000）
         window.__etherealBigNum = function (num, unitKey, unitFallback) {
@@ -495,6 +706,28 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
         }
       })();
     </script>
+    <!-- 外部图片域预连接：跨域图片要独立走 DNS+TCP+TLS（实测某图床 TLS 达 1.22s），
+         preconnect 让连接与 HTML 解析并行建立，banner（常为 LCP）收益最直接。
+         只对绝对地址生效——相对路径与主题静态资源同源，无需预连接。
+         origin 用「scheme + :// + host」拼，避免依赖 Thymeleaf 未提供的 URL 工具 -->
+    <link
+      rel="preconnect"
+      th:if="${not #strings.isEmpty(theme.config?.style?.bannerStyle?.src)
+        and (#strings.startsWith(theme.config?.style?.bannerStyle?.src, 'http://')
+          or #strings.startsWith(theme.config?.style?.bannerStyle?.src, 'https://'))}"
+      th:with="imgSrc=${theme.config?.style?.bannerStyle?.src}"
+      th:href="${#strings.substringBefore(imgSrc, '://') + '://'
+        + #strings.substringBefore(#strings.substringAfter(imgSrc, '://'), '/')}"
+    />
+    <link
+      rel="preconnect"
+      th:if="${not #strings.isEmpty(theme.config?.sidebar?.profile?.avatar)
+        and (#strings.startsWith(theme.config?.sidebar?.profile?.avatar, 'http://')
+          or #strings.startsWith(theme.config?.sidebar?.profile?.avatar, 'https://'))}"
+      th:with="avatarSrc=${theme.config?.sidebar?.profile?.avatar}"
+      th:href="${#strings.substringBefore(avatarSrc, '://') + '://'
+        + #strings.substringBefore(#strings.substringAfter(avatarSrc, '://'), '/')}"
+    />
     <!-- 仅当启用外部字体时才预连接常用字体 CDN -->
     <link
       rel="preconnect"

@@ -149,12 +149,12 @@ interface Props {
 <script is:inline>
   (function () {
     var CLOSED_KEY = "ethereal-welcome-closed-v1";
-    var IP_CACHE_KEY = "weather_ip_cache";
-    var IP_CACHE_TTL = 4 * 60 * 60 * 1000; // 与天气小组件一致：IP 定位缓存 4 小时
-    var API_BASE = "https://apis.map.qq.com/ws";
+    // JSONP 通道与 IP 定位缓存由 Layout 注入的 __etherealTencent 提供，
+    // 与天气小组件共用同一份实现与同一个 sessionStorage key
+    var tencent = window.__etherealTencent || null;
 
     function getThemeConfig() {
-      // 读/写 window.__themeConfig 缓存（与 scripts/assets/_theme-config.ts
+      // 读/写 window.__themeConfig 缓存（与 src/utils/theme-config.ts
       // 及各 public 脚本共享契约），避免重复 JSON.parse
       var cached = window.__themeConfig;
       if (cached !== undefined) return cached;
@@ -273,18 +273,8 @@ interface Props {
 
     // 读取天气 IP 缓存（含完整 ad_info 的新格式；旧格式只有 adcode 则视为无文本）
     function getCachedAdInfo() {
-      try {
-        var raw = sessionStorage.getItem(IP_CACHE_KEY);
-        if (!raw) return null;
-        var d = JSON.parse(raw);
-        if (Date.now() - d.t > IP_CACHE_TTL) {
-          sessionStorage.removeItem(IP_CACHE_KEY);
-          return null;
-        }
-        return d.ad_info || null;
-      } catch (e) {
-        return null;
-      }
+      var d = tencent ? tencent.readIp() : null;
+      return (d && d.ad_info) || null;
     }
 
     // 四级拼接：国家 + 省 + 市 + 区县，去重（直辖市 province/city 相同）并过滤空值
@@ -298,65 +288,31 @@ interface Props {
       return parts.join("");
     }
 
-    // JSONP 请求（腾讯位置服务 API 无 CORS 头，浏览器 fetch 会被拦截，JSONP 是唯一可行通道）
-    var _cbIdx = 0;
-    function jsonp(url) {
-      return new Promise(function (resolve, reject) {
-        var cbName = "__welcome_tencent_cb_" + ++_cbIdx;
-        var sep = url.indexOf("?") === -1 ? "?" : "&";
-        var script = document.createElement("script");
-        script.src = url + sep + "callback=" + cbName;
-        script.onerror = function () {
-          reject(new Error("JSONP request failed"));
-          cleanup();
-        };
-        var timer = setTimeout(function () {
-          reject(new Error("JSONP timeout"));
-          cleanup();
-        }, 10000);
-        function cleanup() {
-          clearTimeout(timer);
-          try {
-            delete window[cbName];
-          } catch (e) {
-            window[cbName] = undefined;
-          }
-          if (script.parentNode) script.parentNode.removeChild(script);
-        }
-        window[cbName] = function (data) {
-          resolve(data);
-          cleanup();
-        };
-        document.head.appendChild(script);
-      });
-    }
-
-    // 请求 IP 定位：成功后更新文案并回写天气缓存（adcode + ad_info），
-    // 天气小组件后续直接读缓存，不再重复请求
+    // 定位：腾讯链路（需 Key，成功回写天气 IP 缓存）→ 失败/无 Key 时退回免 Key 的
+    // 共享 IP 定位（Layout 的 __etherealGeo，与天气小组件同一份双源实现与超时策略）。
+    // 两条链路都失败才保留「未知星球」降级文案，不再出现「没配 Key 就永远显示未知星球」。
     function fetchLocation() {
       var key = getTencentKey();
-      if (!key) return;
-      jsonp(API_BASE + "/location/v1/ip?key=" + key + "&output=jsonp")
-        .then(function (data) {
-          if (data && data.status === 0 && data.result && data.result.ad_info) {
-            var info = data.result.ad_info;
-            var text = formatLocation(info);
+      var viaTencent =
+        key && tencent
+          ? window.__etherealGeo.tencentAdInfo(key).then(function (info) {
+              var text = formatLocation(info);
+              if (text) applyLocation(text);
+              // 回写共享缓存：天气小组件后续直接读，不再重复请求
+              tencent.writeIp(info.adcode, info);
+            })
+          : Promise.reject(new Error("no tencent key"));
+      viaTencent.catch(function () {
+        window.__etherealGeo.ipLocate().then(
+          function (loc) {
+            var text = loc.name || loc.city;
             if (text) applyLocation(text);
-            try {
-              sessionStorage.setItem(
-                IP_CACHE_KEY,
-                JSON.stringify({
-                  adcode: String(info.adcode || ""),
-                  ad_info: info,
-                  t: Date.now(),
-                }),
-              );
-            } catch (e) {}
-          }
-        })
-        .catch(function () {
-          // 请求失败保持降级文案，不影响弹窗展示
-        });
+          },
+          function () {
+            // 双链路都失败：保持 fallbackLocation 降级文案
+          },
+        );
+      });
     }
 
     // 定位：有缓存立即使用；否则先降级展示，再异步请求刷新

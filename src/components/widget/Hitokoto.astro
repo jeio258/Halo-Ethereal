@@ -102,7 +102,9 @@ const className = Astro.props.class;
     id="hitokotoCard"
     th:attr="data-api=${theme.config?.sidebar?.hitokoto?.hitokoto_api},
       data-fallback-text=${theme.config?.sidebar?.hitokoto?.fallback_text},
-      data-fallback-source=${theme.config?.sidebar?.hitokoto?.fallback_source}"
+      data-fallback-source=${theme.config?.sidebar?.hitokoto?.fallback_source},
+      data-auto-rotate=${theme.config?.sidebar?.hitokoto?.auto_rotate},
+      data-rotate-interval=${theme.config?.sidebar?.hitokoto?.rotate_interval}"
   >
     <div class="hitokoto-main-row">
       <p
@@ -224,6 +226,22 @@ const className = Astro.props.class;
       if (!hitokotoBound) {
         hitokotoBound = true;
         refreshBtn.addEventListener("click", refresh);
+      }
+
+      // 自动轮转：后台 auto_rotate 开启后按 rotate_interval（秒，缺省 30）定时换句；
+      // 定时器挂 card 上（脚本被重执行时先去重防双表）；后台标签页跳过请求避免空转
+      var autoRotate = card.getAttribute("data-auto-rotate") === "true";
+      var intervalSec = parseInt(card.getAttribute("data-rotate-interval"), 10);
+      // 与后台设置项（10–600 秒）同口径：前端也钳上下限，避免手工改配置后
+      // 出现 1 秒轰炸或几小时不动的极端值
+      if (!intervalSec || intervalSec < 10) intervalSec = 30;
+      if (intervalSec > 600) intervalSec = 600;
+      if (card.__hitokotoTimer) clearInterval(card.__hitokotoTimer);
+      if (autoRotate) {
+        card.__hitokotoTimer = setInterval(function () {
+          if (document.hidden) return;
+          refresh();
+        }, intervalSec * 1000);
       }
 
       // 优先使用缓存数据，无缓存时才请求
