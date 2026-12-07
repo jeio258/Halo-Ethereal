@@ -269,6 +269,58 @@ if (hasTemplates) {
   }
 }
 
+/* ----------------------- 5. Halo 模板/设置契约 ----------------------- */
+// Halo 2.26 用 Thymeleaf 3.1：请求对象不再暴露，出现即运行时炸
+const FORBIDDEN_THYMELEAF = [
+  "#httpServletRequest",
+  "#httpServletResponse",
+  "#request",
+  "#response",
+  "#session",
+  "#servletContext",
+];
+for (const [file, text] of corpusByFile) {
+  for (const token of FORBIDDEN_THYMELEAF) {
+    // 只查模板内联表达式与 th:* 属性，注释里的说明不算
+    if (new RegExp(`\\$\\{[^}]*${token.replace("#", "#")}`).test(text)) {
+      errors.push(
+        `Halo 2.26(Thymeleaf 3.1) 不提供 ${token}，但 ${file} 仍在表达式里使用`,
+      );
+    }
+  }
+}
+
+// settings.yaml 的 $get(<id>) 是 FormKit 联动条件：引用的 id 必须真实存在，否则表单条件永不生效
+const settingsText = await readFile(join(ROOT, "settings.yaml"), "utf8");
+const declaredIds = new Set(
+  [...settingsText.matchAll(/^\s*id:\s*([A-Za-z0-9_]+)\s*$/gm)].map(
+    (m) => m[1],
+  ),
+);
+const referencedIds = new Set(
+  [...settingsText.matchAll(/\$get\(([A-Za-z0-9_]+)\)/g)].map((m) => m[1]),
+);
+for (const id of referencedIds) {
+  if (!declaredIds.has(id))
+    errors.push(
+      `settings.yaml 的 $get(${id}) 引用了不存在的 id（表单联动条件不会生效）`,
+    );
+}
+
+// annotation-setting.yaml 声明的字段必须真被模板读取（否则后台填了不生效）
+const annotationText = await readFile(
+  join(ROOT, "annotation-setting.yaml"),
+  "utf8",
+).catch(() => "");
+for (const m of annotationText.matchAll(/^\s*name:\s*([A-Za-z0-9_]+)\s*$/gm)) {
+  const field = m[1];
+  if (!new RegExp(`#annotations\\.get\\([^)]*'${field}'`).test(corpus)) {
+    warnings.push(
+      `annotation-setting.yaml 声明的字段 "${field}" 没有任何模板读取`,
+    );
+  }
+}
+
 /* --------------------------------- 输出 --------------------------------- */
 for (const w of warnings) console.warn(`[contracts] 警告: ${w}`);
 if (errors.length) {
