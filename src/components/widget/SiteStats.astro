@@ -273,12 +273,8 @@ const style = Astro.props.style;
       (document.currentScript && document.currentScript.parentElement) ||
       document;
 
-    // i18n 取词：Layout.astro 在 head 无条件注入 window.__etherealI18n（单一来源）
-    var t =
-      window.__etherealI18n ||
-      function (_k, fb) {
-        return fb;
-      };
+    // i18n 取词：Layout.astro 在 head 无条件注入 window.__t（唯一取词实现）
+    var t = window.__t;
 
     // 站点统计工具函数
     function formatNumber(num) {

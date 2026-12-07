@@ -11,9 +11,8 @@ import { getThemeConfig, setThemeConfig } from "./theme-config";
 import { lockPageScroll, unlockPageScroll } from "./scroll-lock";
 import { onSwupReady } from "./swup-hooks";
 
-// 客户端 i18n：复用 Layout.astro 注入的全局助手（缺失时退化为回退文案）
-const t =
-  window.__etherealI18n ?? ((_key: string, fallback: string) => fallback);
+// 取词函数由 Layout.astro 注入（window.__t，唯一实现；env.d.ts 已声明为必需）
+const t = window.__t;
 
 export interface StatusOption {
   key: string;

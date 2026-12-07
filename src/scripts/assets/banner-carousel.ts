@@ -1,6 +1,6 @@
 // @ts-nocheck —— legacy 手写脚本迁入源码目录（保持 ES5 原样，不做类型改造）
 // Banner 多图轮播：切换动画（fade/slide）、指示点、停留定时器、预加载、屏幕外暂停。
-// 配置来自 #theme-config JSON（public/ 静态资产读不到 theme.config）；切换时长走 CSS
+// 配置来自 window.__themeConfig（Layout 注入）；切换时长走 CSS
 // transition（--dur-banner-transition 随动画档位注入），停留时长独立读
 // style.bannerStyle.carousel.dwellMs（不随档位）。移动端独立来源开启时双容器
 // （#banner / #banner-mobile）各自独立初始化；隐藏容器的 IntersectionObserver 自然
@@ -20,7 +20,7 @@ import { getThemeConfig } from "../../utils/theme-config";
   if (c1) containers.push(c1);
   if (c2) containers.push(c2);
 
-  // 配置统一由 utils/theme-config.ts 读取（含 window.__themeConfig 缓存与解析失败兜底）
+  // 配置统一由 utils/theme-config.ts 读取（只读 window.__themeConfig）
   var cfg = getThemeConfig();
   var bannerCfg =
     cfg && cfg.style && cfg.style.bannerStyle ? cfg.style.bannerStyle : null;

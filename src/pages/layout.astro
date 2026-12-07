@@ -32,8 +32,11 @@ import "../styles/transition.css";
 import "../styles/speed.css";
 import "../styles/scrollbar.css";
 
-const themeSettingScript = `<script type="application/json" id="theme-config" th:inline="javascript">
-       /*[[\${theme.config}]]*/
+// 主题配置只在 head 注入一次：window.__themeConfig 是全站唯一读取入口。
+// 打包脚本经 utils/theme-config.ts 读它，内联脚本直接读 window；
+// 不再额外输出 <script type="application/json"> 让各方各自 JSON.parse。
+const themeSettingScript = `<script th:inline="javascript">
+      window.__themeConfig = /*[[\${theme.config}]]*/ null;
     </script>`;
 
 // th:block 无法作为 Astro JSX 标签（含冒号），按 halo:comment 惯例用字符串注入
@@ -79,7 +82,9 @@ const contentSlot = `<th:block th:replace="\${content}" />`;
       // 后台配色配置（与 Layout.astro 同式，供下方暗色模式初始化读取）
       var __ecs =
         /*[[${theme.config?.style?.colorScheme?.color_scheme}]]*/ "auto";
-      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme ?: theme.config?.style?.colorScheme?.enable_change_color_scheme}]]*/ true;
+      // 开关只有一个来源：layout.mobileMenu.enable_change_color_scheme
+      // （旧 style.colorScheme.enable_change_color_scheme 已不存在，不再留 Elvis 兜底分支）
+      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme}]]*/ true;
     </script>
     <script
       is:inline

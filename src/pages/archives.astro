@@ -223,7 +223,8 @@ const yearCountThWith = `postCount=\${#aggregates.sum(archive.months.![posts.siz
           yearCounts[y] = (yearCounts[y] || 0) + 1;
         });
 
-        var tr = window.__etherealI18n;
+        // 取词函数由 Layout 注入（window.__t，唯一实现）
+        var tr = window.__t;
         var fmt = function (msg, n) {
           return String(msg).replace("{0}", n);
         };

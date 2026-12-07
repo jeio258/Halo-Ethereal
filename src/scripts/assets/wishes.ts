@@ -27,12 +27,9 @@
   // DOM 引用缓存（Swup 换页后由 cacheElements 重新填充）
   var el = {};
 
-  /* ===== i18n：读取 Layout.astro / wishes 页注入的 window.i18nResources ===== */
+  /* ===== i18n：统一走 Layout 注入的 window.__t（唯一取词实现） ===== */
   function t(key, fallback) {
-    var resources =
-      typeof window !== "undefined" ? window.i18nResources || {} : {};
-    var v = resources[key];
-    return v && v.indexOf("#{") === -1 ? v : fallback;
+    return window.__t(key, fallback);
   }
 
   // 消息参数替换：format("A {0} 天", days)

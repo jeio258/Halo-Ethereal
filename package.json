@@ -13,9 +13,10 @@
     "strip:comments": "node scripts/strip-html-comments.mjs",
     "package": "node scripts/package-theme.mjs",
     "astro": "astro",
-    "check": "astro check",
+    "check": "astro check && node scripts/check-contracts.mjs",
     "format": "prettier --write . && pnpm readme:halo",
-    "prepare": "husky"
+    "prepare": "husky",
+    "check:contracts": "node scripts/check-contracts.mjs"
   },
   "prettier": {
     "plugins": [
@@ -63,7 +64,8 @@
     "nodemon": "^3.1.14",
     "prettier": "3.10.1",
     "prettier-plugin-astro": "1.1.2",
-    "unplugin-icons": "^24.0.0"
+    "unplugin-icons": "^24.0.0",
+    "yaml": "^2.9.1"
   },
   "lint-staged": {
     "*.{astro,css,js,mjs,cjs,ts,svelte,json,yaml,yml,md}": "prettier --write --ignore-unknown",

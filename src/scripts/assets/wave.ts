@@ -4,7 +4,7 @@ import { getThemeConfig } from "../../utils/theme-config";
 
 (function () {
   // 三选开关（styleSwitches.banner_wave）：disabled / 旧布尔 false 不启动；desktop_only +
-  // 触屏 → 隐藏容器并跳过动画。配置统一由 utils/theme-config.ts 读取（含缓存与解析兜底）。
+  // 触屏 → 隐藏容器并跳过动画。配置统一由 utils/theme-config.ts 读取（只读 window.__themeConfig）。
   var waveValue = null;
   var waveCfg = getThemeConfig();
   if (waveCfg) {
