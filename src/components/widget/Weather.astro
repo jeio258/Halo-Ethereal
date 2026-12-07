@@ -357,6 +357,10 @@ const className = Astro.props.class;
       if (d.w) {
         setCache(d.w);
         render(d.w);
+        // 实况广播同时意味着「定位缓存」状态可能刚变化（另一实例点了定位），
+        // 按钮文案必须跟着同步，否则同页两份实例会出现一个「使用精确定位」、
+        // 一个「清除定位」的错位状态
+        syncGpsLabel();
         return;
       }
       syncGpsLabel();
