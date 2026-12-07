@@ -1,10 +1,10 @@
 // @ts-nocheck —— legacy 手写脚本迁入源码目录（保持 ES5 原样，不做类型改造）
 // 波浪 viewBox 动画
-import { getThemeConfig } from "./_theme-config";
+import { getThemeConfig } from "../../utils/theme-config";
 
 (function () {
   // 三选开关（styleSwitches.banner_wave）：disabled / 旧布尔 false 不启动；desktop_only +
-  // 触屏 → 隐藏容器并跳过动画。配置统一由 _theme-config.ts 读取（含缓存与解析兜底）。
+  // 触屏 → 隐藏容器并跳过动画。配置统一由 utils/theme-config.ts 读取（含缓存与解析兜底）。
   var waveValue = null;
   var waveCfg = getThemeConfig();
   if (waveCfg) {

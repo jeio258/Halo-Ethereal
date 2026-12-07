@@ -1,5 +1,5 @@
 // 构建产物：public/assets/post-like.js（源码在 src/scripts/assets/，esbuild 编译，勿手改产物）
-import { getThemeConfig } from "./_theme-config";
+import { getThemeConfig } from "../../utils/theme-config";
 
 // 文章点赞按钮（Halo API 服务端存储）
 (function () {

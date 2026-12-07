@@ -286,10 +286,20 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
       // 全局 i18n 助手（单一来源）：供各页面内联脚本与 Svelte 组件共用，
       // 避免多处重复实现（历史各脚本自带的 t() 已陆续收敛到此）。
       (function () {
+        // 词条可用性判定（全站唯一一处）：
+        //  · 未命中 → Thymeleaf 原样输出 ??key_locale??（messages 里没有该 key）
+        //  · 内联语法未被解析 → 值里残留 #{...}
+        // 两种情况都必须回落调用方兜底文案，否则界面直接把占位符显示给访客
+        var usableMessage = function (value) {
+          if (!value) return false;
+          if (value.indexOf("#{") !== -1) return false;
+          if (value.charAt(0) === "?" && value.slice(-2) === "??") return false;
+          return true;
+        };
         var read = function (key, fallback) {
           var res = window.i18nResources || {};
           var value = res[key];
-          return value && value.indexOf("#{") === -1 ? value : fallback;
+          return usableMessage(value) ? value : fallback;
         };
         window.__etherealI18n = read;
         // 语言标签归一化：zh-tw/zh-hant → zh-TW，zh* → zh-CN，其余 → en

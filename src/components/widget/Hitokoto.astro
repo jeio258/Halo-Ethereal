@@ -232,7 +232,10 @@ const className = Astro.props.class;
       // 定时器挂 card 上（脚本被重执行时先去重防双表）；后台标签页跳过请求避免空转
       var autoRotate = card.getAttribute("data-auto-rotate") === "true";
       var intervalSec = parseInt(card.getAttribute("data-rotate-interval"), 10);
+      // 与后台设置项（10–600 秒）同口径：前端也钳上下限，避免手工改配置后
+      // 出现 1 秒轰炸或几小时不动的极端值
       if (!intervalSec || intervalSec < 10) intervalSec = 30;
+      if (intervalSec > 600) intervalSec = 600;
       if (card.__hitokotoTimer) clearInterval(card.__hitokotoTimer);
       if (autoRotate) {
         card.__hitokotoTimer = setInterval(function () {

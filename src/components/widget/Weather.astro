@@ -452,9 +452,28 @@ const className = Astro.props.class;
           pad(d.getSeconds());
       if (elDate) elDate.textContent = formatDate(d);
     }
-    if (card.__wxTimer) clearInterval(card.__wxTimer);
-    tickClock();
-    card.__wxTimer = setInterval(tickClock, CLOCK_TICK);
+    // 时钟只在页面可见时走秒：后台标签每秒改 DOM 没有意义（移动端还烧电）。
+    // 监听器挂 card 并先解绑，避免 SwupScriptsPlugin 重执行时叠出多个监听器。
+    function stopClock() {
+      if (card.__wxTimer) {
+        clearInterval(card.__wxTimer);
+        card.__wxTimer = null;
+      }
+    }
+    function onVisibility() {
+      if (document.hidden) stopClock();
+      else startClock();
+    }
+    function startClock() {
+      stopClock();
+      tickClock();
+      card.__wxTimer = setInterval(tickClock, CLOCK_TICK);
+    }
+    startClock();
+    if (card.__wxOnVis)
+      document.removeEventListener("visibilitychange", card.__wxOnVis);
+    card.__wxOnVis = onVisibility;
+    document.addEventListener("visibilitychange", card.__wxOnVis);
 
     // ---- 天气：WMO 码 → 状况词条 / 图标 ----
     // 51-57 毛毛雨 / 61-67 雨 / 71-77 雪 / 80-82 阵雨 / 95+ 雷雨

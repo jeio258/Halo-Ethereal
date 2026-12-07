@@ -154,7 +154,7 @@ interface Props {
     var tencent = window.__etherealTencent || null;
 
     function getThemeConfig() {
-      // 读/写 window.__themeConfig 缓存（与 scripts/assets/_theme-config.ts
+      // 读/写 window.__themeConfig 缓存（与 src/utils/theme-config.ts
       // 及各 public 脚本共享契约），避免重复 JSON.parse
       var cached = window.__themeConfig;
       if (cached !== undefined) return cached;

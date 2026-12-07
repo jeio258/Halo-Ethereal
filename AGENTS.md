@@ -150,7 +150,7 @@ src/scripts/vendor/*.js →(原样拷贝, build:start)→ public/assets/*.js
 - `src/scripts/assets/` 是全部经典脚本源码（含 `// @ts-nocheck` 的 legacy 脚本，统一 `.ts` 后缀，兼容 nodemon watch）；`public/assets/` 是纯产物目录。
 - `public/assets/*.js` 已从 git 移除跟踪：新克隆首次构建前没有这些 js 属正常，跑一次构建即可生成；不要把它们重新 `git add` 回来。
 - `src/scripts/vendor/` 存放第三方 vendored 资产（如 qrcode.bundle.js UMD），构建期原样拷贝、不经 esbuild 编译。
-- `_` 前缀文件（如 `_theme-config.ts`）是被 import 的共享模块，不是独立入口，esbuild 会内联进各入口。
+- `_` 前缀文件（如 `_sakura-core.ts`）是被 import 的共享模块，不是独立入口，esbuild 会内联进各入口。
 - 产物带 `/*__ETHEMEAL_MINIFIED__*/` 标记；build:done 只压缩白名单内 public 产物，不碰 Astro/Vite 的 hashed module 文件。
 - nodemon 的 ext 不含 js 是有意的（防「编译 → 重建」死循环），不要给 nodemon.json 加 js。
 

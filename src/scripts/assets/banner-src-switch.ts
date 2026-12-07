@@ -4,10 +4,10 @@
 // 配置来自 #theme-config JSON；未启用移动端独立来源或移动端无有效来源时早退。本脚本会被
 // SwupScriptsPlugin 每次换页重执行，而 #banner 位于容器外跨页持久，故全局守卫只绑一次
 // matchMedia 监听。
-import { getThemeConfig } from "./_theme-config";
+import { getThemeConfig } from "../../utils/theme-config";
 
 (function () {
-  // 配置统一由 _theme-config.ts 读取（含 window.__themeConfig 缓存与解析失败兜底）
+  // 配置统一由 utils/theme-config.ts 读取（含 window.__themeConfig 缓存与解析失败兜底）
   var cfg = getThemeConfig();
   if (!cfg) return;
   var bannerCfg =

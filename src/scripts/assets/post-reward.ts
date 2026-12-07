@@ -2,7 +2,7 @@
 // 构建产物：public/assets/post-reward.js（源码在 src/scripts/assets/，esbuild 编译，勿手改产物）
 //
 // 收款码 / 文案 / 爱发电地址由服务端经按钮 data-* 传入（空串 = 未配置）。
-import { getThemeConfig } from "./_theme-config";
+import { getThemeConfig } from "../../utils/theme-config";
 import { t } from "../../utils/i18n";
 import { lockPageScroll, unlockPageScroll } from "../../utils/scroll-lock";
 
