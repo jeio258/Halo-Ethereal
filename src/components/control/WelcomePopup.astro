@@ -288,30 +288,31 @@ interface Props {
       return parts.join("");
     }
 
-    // JSONP 通道来自 Layout 注入的 __etherealTencent（与天气小组件共用一份实现）
-    function jsonp(url) {
-      return tencent
-        ? tencent.jsonp(url)
-        : Promise.reject(new Error("tencent helper unavailable"));
-    }
-
-    // 请求 IP 定位：成功后更新文案并回写天气缓存（adcode + ad_info），
-    // 天气小组件后续直接读缓存，不再重复请求
+    // 定位：腾讯链路（需 Key，成功回写天气 IP 缓存）→ 失败/无 Key 时退回免 Key 的
+    // 共享 IP 定位（Layout 的 __etherealGeo，与天气小组件同一份双源实现与超时策略）。
+    // 两条链路都失败才保留「未知星球」降级文案，不再出现「没配 Key 就永远显示未知星球」。
     function fetchLocation() {
       var key = getTencentKey();
-      if (!key) return;
-      jsonp(tencent.base + "/location/v1/ip?key=" + key + "&output=jsonp")
-        .then(function (data) {
-          if (data && data.status === 0 && data.result && data.result.ad_info) {
-            var info = data.result.ad_info;
-            var text = formatLocation(info);
+      var viaTencent =
+        key && tencent
+          ? window.__etherealGeo.tencentAdInfo(key).then(function (info) {
+              var text = formatLocation(info);
+              if (text) applyLocation(text);
+              // 回写共享缓存：天气小组件后续直接读，不再重复请求
+              tencent.writeIp(info.adcode, info);
+            })
+          : Promise.reject(new Error("no tencent key"));
+      viaTencent.catch(function () {
+        window.__etherealGeo.ipLocate().then(
+          function (loc) {
+            var text = loc.name || loc.city;
             if (text) applyLocation(text);
-            if (tencent) tencent.writeIp(info.adcode, info);
-          }
-        })
-        .catch(function () {
-          // 请求失败保持降级文案，不影响弹窗展示
-        });
+          },
+          function () {
+            // 双链路都失败：保持 fallbackLocation 降级文案
+          },
+        );
+      });
     }
 
     // 定位：有缓存立即使用；否则先降级展示，再异步请求刷新

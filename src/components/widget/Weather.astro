@@ -8,7 +8,8 @@
 //   bigdatacloud 反地理编码（localStorage 缓存 7 天，避免每次访问重复弹窗）
 // - 配置单一来源：只读 Layout.astro 输出的 #theme-config JSON（与
 //   src/utils/theme-config.ts 共用 window.__themeConfig 缓存），不再往 data-* 写第二份
-// - 请求全部走统一超时层（单次 8s）：任一外部接口挂住都必须落到失败态，不允许停在「获取中…」
+// - 请求走 Layout 注入的共享请求层（__etherealHttp，单次 8s 超时 + 非 2xx 判失败）：
+//   任一外部接口挂住都必须落到失败态，不允许停在「获取中…」
 // - 缓存带配置指纹：城市 / 定位开关 / 是否配 Key 变化即失效，改完配置不必等 30 分钟
 // - 隐私：GPS 缓存只留 3 位小数坐标（≈110m）与城市名，按钮在已缓存时变「清除定位」，
 //   同一位置提供清除入口，不新增控件
@@ -190,8 +191,6 @@ const className = Astro.props.class;
     // 免 Key 链路（open-meteo / IP 定位）
     var URL_FORECAST = "https://api.open-meteo.com/v1/forecast";
     var URL_GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
-    var URL_IP_SB = "https://api.ip.sb/geoip";
-    var URL_IPWHO = "https://ipwho.is/";
     var URL_REVERSE =
       "https://api.bigdatacloud.net/data/reverse-geocode-client";
     // 缓存 key 带版本后缀：条目结构变了就换 key，旧条目在上线后首访时清掉，
@@ -203,7 +202,6 @@ const className = Astro.props.class;
     var GPS_LEGACY = "weather_gps_cache"; // 旧 key，仅用于清理
     var GPS_TTL = 7 * 24 * 3600 * 1000;
     var GPS_COORD_SCALE = 1000; // 坐标保留 3 位小数（≈110m）：够定位城市，不长期存精确坐标
-    var REQ_TIMEOUT = 8000; // 单次外部请求上限（ms）
     var CLOCK_TICK = 1000;
     var GPS_TIMEOUT = 10000;
     var GPS_MAX_AGE = 600000;
@@ -214,41 +212,10 @@ const className = Astro.props.class;
     // __etherealTencent 提供，与欢迎弹窗共用同一份实现与同一个 sessionStorage key
     var tencent = window.__etherealTencent || null;
 
-    // ---- 统一请求层：超时 + 状态校验 ----
-    // 外部接口（open-meteo 天气/地理编码、api.ip.sb、ipwho.is、bigdatacloud 反查）
-    // 均无应答 SLA：裸 fetch 在网络半挂时会让组件永久停在「获取中…」。集中走这里：
-    // 单次 8s 超时（AbortController）、非 2xx 视为失败、响应体读完才清计时器。
-    function fetchJson(url) {
-      var ctrl = new AbortController();
-      var timer = setTimeout(function () {
-        ctrl.abort();
-      }, REQ_TIMEOUT);
-      function done() {
-        clearTimeout(timer);
-      }
-      return fetch(url, { signal: ctrl.signal }).then(
-        function (res) {
-          if (!res.ok) {
-            done();
-            throw new Error("HTTP " + res.status);
-          }
-          return res.json().then(
-            function (json) {
-              done();
-              return json;
-            },
-            function (err) {
-              done();
-              throw err;
-            },
-          );
-        },
-        function (err) {
-          done();
-          throw err;
-        },
-      );
-    }
+    // ---- 请求层：复用 Layout 注入的共享实现 ----
+    // 超时、非 2xx 判定、JSON 解析这些规则只允许存在一份（见 Layout 的 __etherealHttp），
+    // 本组件只留别名，避免天气/欢迎弹窗各写一套策略而彼此漂移。
+    var fetchJson = window.__etherealHttp.json;
 
     // ---- 缓存读写（三处同构，统一走 readStore / writeStore）----
     // ttl 为 0 表示不校验时间；过期项顺手清掉，避免 sessionStorage 里堆无效条目。
@@ -364,7 +331,7 @@ const className = Astro.props.class;
         return;
       }
       syncGpsLabel();
-      if (!cityName) ipGeo();
+      if (!cityName) ipLocate();
     };
     window.addEventListener(WEATHER_EVT, card.__wxOnWeather);
     function getCachedAdcode() {
@@ -640,49 +607,20 @@ const className = Astro.props.class;
       );
     }
 
-    // IP 定位返回的常为英文地名，回译中文后再取天气；查不到直接用原名
-    function resolveZh(enName, lat, lon) {
-      var localName = t("widget.weather.currentLoc", "当前位置");
-      if (!enName) return fetchWx(lat, lon, localName);
-      geocode(
-        enName,
-        "zh",
-        function (g) {
-          fetchWx(lat, lon, g.name || enName);
-        },
-        function () {
-          fetchWx(lat, lon, enName);
-        },
-      );
-    }
-
-    // IP 定位双源（均免 Key）：api.ip.sb 优先，ipwho.is 兜底
-    function ipFrom(url, validate, onFail) {
-      fetchJson(url)
-        .then(function (j) {
-          if (!validate(j)) return onFail();
-          resolveZh(j.city || j.region || "", j.latitude, j.longitude);
-        })
-        .catch(onFail);
-    }
-    function ipFallback() {
-      ipFrom(
-        URL_IPWHO,
-        function (j) {
-          return j && j.success && j.latitude != null;
+    // IP 定位：双源与地名回译统一由 Layout 的 __etherealGeo.ipLocate 提供
+    // （欢迎弹窗用同一份，避免两处各写一套双源兜底与回译口径）
+    function ipLocate() {
+      window.__etherealGeo.ipLocate().then(
+        function (loc) {
+          fetchWx(
+            loc.lat,
+            loc.lon,
+            loc.name || loc.city || t("widget.weather.currentLoc", "当前位置"),
+          );
         },
         function () {
           fail(t("widget.weather.locFail", "定位失败，请在设置中填写城市"));
         },
-      );
-    }
-    function ipGeo() {
-      ipFrom(
-        URL_IP_SB,
-        function (j) {
-          return j && j.latitude != null;
-        },
-        ipFallback,
       );
     }
 
@@ -691,7 +629,7 @@ const className = Astro.props.class;
       // geocoding 只接受城市名，拿 adcode 去查必然查不到，页面会死在「未找到该城市」。
       // 这里直接退回 IP 定位，让访客至少看到本地天气；设置项 help 已注明该编码需配腾讯 Key。
       if (name && /^\d+$/.test(name)) {
-        ipGeo();
+        ipLocate();
         return;
       }
       if (name) return geocodeCity(name);
@@ -702,7 +640,7 @@ const className = Astro.props.class;
           gc.lon,
           gc.name || t("widget.weather.currentLoc", "当前位置"),
         );
-      ipGeo();
+      ipLocate();
     }
 
     // ---- GPS 精确定位（浏览器定位 + bigdatacloud 反地理编码）----
@@ -737,7 +675,7 @@ const className = Astro.props.class;
               new CustomEvent(WEATHER_EVT, { detail: { src: instanceId } }),
             );
           } catch (e) {}
-          ipGeo();
+          ipLocate();
           return;
         }
         if (!navigator.geolocation) {

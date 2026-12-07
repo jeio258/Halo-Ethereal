@@ -391,6 +391,115 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
             } catch (e) {}
           },
         };
+        // 共享请求层：单次 8s 超时 + 非 2xx 判失败。天气、欢迎弹窗等所有前端外部请求
+        // 都走这一份实现，避免各组件各写一套「超时/状态码/JSON 解析」规则而彼此漂移。
+        window.__etherealHttp = {
+          json: function (url) {
+            var ctrl = new AbortController();
+            var timer = setTimeout(function () {
+              ctrl.abort();
+            }, 8000);
+            function done() {
+              clearTimeout(timer);
+            }
+            return fetch(url, { signal: ctrl.signal }).then(
+              function (res) {
+                if (!res.ok) {
+                  done();
+                  throw new Error("HTTP " + res.status);
+                }
+                return res.json().then(
+                  function (json) {
+                    done();
+                    return json;
+                  },
+                  function (err) {
+                    done();
+                    throw err;
+                  },
+                );
+              },
+              function (err) {
+                done();
+                throw err;
+              },
+            );
+          },
+        };
+        // 共享 IP 定位：腾讯链路（需 Key）与免 Key 双源链路各一份实现，
+        // 天气小组件与欢迎弹窗共用——两处此前各写一份，行为迟早不一致。
+        window.__etherealGeo = {
+          // 腾讯 IP 定位（JSONP，需 Key），成功返回 ad_info（含 nation/province/city/district/adcode）
+          tencentAdInfo: function (key) {
+            if (!key || !window.__etherealTencent) {
+              return Promise.reject(new Error("tencent ip unavailable"));
+            }
+            return window.__etherealTencent
+              .jsonp(
+                window.__etherealTencent.base +
+                  "/location/v1/ip?key=" +
+                  key +
+                  "&output=jsonp",
+              )
+              .then(function (data) {
+                var info =
+                  data &&
+                  data.status === 0 &&
+                  data.result &&
+                  data.result.ad_info;
+                if (!info) throw new Error("tencent ip miss");
+                return info;
+              });
+          },
+          // 免 Key IP 定位（api.ip.sb → ipwho.is 双源），返回经纬度与地名；
+          // 英文地名再用 open-meteo geocoding 回译中文（与天气小组件同口径），
+          // 回译失败保留原名，不阻断调用方。
+          ipLocate: function () {
+            function fromIp(url, read) {
+              return window.__etherealHttp.json(url).then(function (j) {
+                var loc = read(j);
+                if (!loc || loc.lat == null || loc.lon == null) {
+                  throw new Error("ip geo miss");
+                }
+                return loc;
+              });
+            }
+            return fromIp("https://api.ip.sb/geoip", function (j) {
+              return {
+                lat: j && j.latitude,
+                lon: j && j.longitude,
+                city: (j && (j.city || j.region)) || "",
+              };
+            })
+              .catch(function () {
+                return fromIp("https://ipwho.is/", function (j) {
+                  if (!j || !j.success) return null;
+                  return {
+                    lat: j.latitude,
+                    lon: j.longitude,
+                    city: j.city || j.region || "",
+                  };
+                });
+              })
+              .then(function (loc) {
+                if (!loc.city) return loc;
+                return window.__etherealHttp
+                  .json(
+                    "https://geocoding-api.open-meteo.com/v1/search?name=" +
+                      encodeURIComponent(loc.city) +
+                      "&count=1&language=zh&format=json",
+                  )
+                  .then(function (g) {
+                    var hit = g && g.results && g.results[0];
+                    if (hit && hit.name) loc.name = hit.name;
+                    return loc;
+                  })
+                  .catch(function () {
+                    return loc;
+                  });
+              });
+          },
+        };
         // 大数格式化：中文站以「万」为单位（÷10000），英文站以 k 为单位（÷1000）
         window.__etherealBigNum = function (num, unitKey, unitFallback) {
           var unit = read(unitKey, unitFallback || "k");
