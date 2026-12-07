@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "../constants/constants.ts";
+  import { AUTO_MODE, DARK_MODE, LIGHT_MODE } from "../../constants/constants.ts";
 
   import {
     applyThemeToDocument,
     getStoredTheme,
     resolveSchemeDark,
     setTheme,
-  } from "../utils/setting-utils.ts";
-  import { runThemeTransition } from "../utils/theme-transition.ts";
+  } from "../../utils/setting-utils.ts";
+  import { runThemeTransition } from "../../utils/theme-transition.ts";
   import { onMount } from "svelte";
-  import type { LIGHT_DARK_MODE } from "../types/config.ts";
-  import { t } from "../utils/i18n";
+  import type { LIGHT_DARK_MODE } from "../../types/config.ts";
+  import { t } from "../../utils/i18n";
 
   let mode: LIGHT_DARK_MODE = $state(AUTO_MODE);
   // 悬浮选框开合：点击主按钮展开，选择主题 / 再次点击 / 点击外部收起

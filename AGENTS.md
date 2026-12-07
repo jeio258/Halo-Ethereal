@@ -31,7 +31,7 @@ Ethereal 是一款基于 Astro 构建的 **Halo CMS 主题**：先用 Astro 写�
 ## 2. 目录结构速览
 
 - `src/pages/*.astro` — 页面模板（`post.astro`、`index.astro`、`category.astro` 等）
-- `src/components/*.astro` / `*.svelte` — 可复用组件；`control/` 为分组页共享控件（`FilterTab` / `FilterTabs` / `PageHeader`，表达式以字符串 prop 传入，见 6.6）；`widget/` 为侧边栏小组件（`WidgetSwitch.astro` 是条目分派片段库，见 6.3）
+- `src/components/` — 按职责归类，不按文件类型平铺：`post/`（`PostCard` / `PostList` / `PostMeta` / `CopyButton`）、`footer/`（`Footer*` 系列）、`nav/`（`Navbar` / `SiteLogo` / `UserEntry` / `NavMenuPanel` / `Search` / `LightDarkSwitch`）、`moment/`、`portfolio/`、`effects/`（波浪 / 全屏 Hero）、`control/`（分组页共享控件：`FilterTab` / `FilterTabs` / `PageHeader` / `Pagination` / `GroupPagination` / `WelcomePopup` / `BackToTop`，表达式以字符串 prop 传入，见 6.6）、`widget/`（侧边栏小组件，`WidgetSwitch.astro` 是条目分派片段库，见 6.3）、`photos/`、`misc/`
 - `src/layouts/*.astro` — 页面布局（`Layout.astro`、`MainGridLayout.astro`）
 - `src/styles/*.css` — 全局样式与 CSS 变量（`variables.css` 定义主题色 / 圆角等）
 - `src/types/config.ts` — `theme.config` 的类型定义
