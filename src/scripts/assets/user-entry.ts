@@ -10,11 +10,8 @@ const PERM_URL = "/apis/api.console.halo.run/v1alpha1/users/-/permissions";
 const ANON_NAME = "anonymousUser";
 const ADMIN_ROLE = "super-role";
 
-const t =
-  window.__etherealI18n ||
-  function (_key: string, fallback: string) {
-    return fallback;
-  };
+// 取词函数由 Layout.astro 在 head 注入（window.__t，唯一实现）
+const t = window.__t;
 
 interface Who {
   loggedIn: boolean;

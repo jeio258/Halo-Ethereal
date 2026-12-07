@@ -214,8 +214,11 @@ const i18nInlineScript = `<script th:inline="javascript">
 // （暂缓）：曾尝试在输出前用 #strings.replace 将 "</" 替换为 "<\/" 堵 script 闭合，
 // 但表达式字面量中的 "</" 会使 attoparser 在模板解析阶段抛错（全站 500），
 // 且 #strings.replace 参数为 Map 也会类型不匹配。维持审计建议原状。
-const themeSettingScript = `<script type="application/json" id="theme-config" th:inline="javascript">
-       /*[[\${theme.config}]]*/
+// 主题配置只在 head 注入一次：window.__themeConfig 是全站唯一读取入口。
+// 打包脚本经 utils/theme-config.ts 读它，内联脚本直接读 window；
+// 不再额外输出 <script type="application/json"> 让各方各自 JSON.parse。
+const themeSettingScript = `<script th:inline="javascript">
+      window.__themeConfig = /*[[\${theme.config}]]*/ null;
     </script>`;
 ---
 
@@ -306,7 +309,8 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
           var value = res[key];
           return usableMessage(value) ? value : fallback;
         };
-        window.__etherealI18n = read;
+        // 取词函数唯一出口：window.__t（内联脚本与打包脚本共用这一份实现）
+        window.__t = read;
         // 语言标签归一化：zh-tw/zh-hant → zh-TW，zh* → zh-CN，其余 → en
         window.__etherealLangTag = function (lang) {
           var l = String(lang || "").toLowerCase();
@@ -512,7 +516,9 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
       // Thymeleaf 运行时注入后台配色配置（Elvis 操作符同时覆盖两种可能的路径）
       var __ecs =
         /*[[${theme.config?.style?.colorScheme?.color_scheme}]]*/ "auto";
-      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme ?: theme.config?.style?.colorScheme?.enable_change_color_scheme}]]*/ true;
+      // 开关只有一个来源：layout.mobileMenu.enable_change_color_scheme
+      // （旧 style.colorScheme.enable_change_color_scheme 已不存在，不再留 Elvis 兜底分支）
+      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme}]]*/ true;
     </script>
     <script th:inline="javascript" is:inline>
       // 默认语言引导：非「跟随系统」时，首次访问且 SSR 语言与默认不一致 → 写 cookie 并刷新

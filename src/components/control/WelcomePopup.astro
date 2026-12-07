@@ -153,27 +153,12 @@ interface Props {
     // 与天气小组件共用同一份实现与同一个 sessionStorage key
     var tencent = window.__etherealTencent || null;
 
-    function getThemeConfig() {
-      // 读/写 window.__themeConfig 缓存（与 src/utils/theme-config.ts
-      // 及各 public 脚本共享契约），避免重复 JSON.parse
-      var cached = window.__themeConfig;
-      if (cached !== undefined) return cached;
-      try {
-        var el = document.getElementById("theme-config");
-        if (!el || !el.textContent) return null;
-        var parsed = JSON.parse(el.textContent);
-        window.__themeConfig = parsed;
-        return parsed;
-      } catch (e) {
-        window.__themeConfig = null;
-        return null;
-      }
-    }
+    // 配置由 Layout.astro 在 head 注入（window.__themeConfig），此处只读不解析
+    var config = window.__themeConfig || null;
 
     var wrapper = document.getElementById("welcome-popup-wrapper");
     if (!wrapper) return;
 
-    var config = getThemeConfig();
     var welcome = (config && config.layout && config.layout.welcome) || null;
     if (!welcome || welcome.enable === false) return;
 
@@ -201,9 +186,7 @@ interface Props {
     // 关闭按钮无障碍名（i18n）
     if (closeBtn) {
       try {
-        var label =
-          (window.i18nResources && window.i18nResources["welcome.close"]) ||
-          "关闭";
+        var label = window.__t("welcome.close", "关闭") || "关闭";
         closeBtn.setAttribute("aria-label", label);
       } catch (e) {}
     }

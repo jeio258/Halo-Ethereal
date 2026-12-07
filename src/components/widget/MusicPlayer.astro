@@ -336,11 +336,8 @@ const layoutId = `${widgetId}-layout`;
     if (!widget || widget.dataset.fireflyBound === "true") return;
     widget.dataset.fireflyBound = "true";
 
-    const resources = window.i18nResources || {};
-    const t = (key, fallback) => {
-      const value = resources[key];
-      return value && !value.includes("#{") ? value : fallback;
-    };
+    // 取词统一走 Layout 注入的 window.__t（唯一实现）
+    const t = window.__t;
 
     const cfg = {
       server: widget.dataset.server || "netease",

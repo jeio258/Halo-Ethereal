@@ -3,7 +3,7 @@ declare const ASSET_VERSION: string;
 
 // 全局 i18n 助手（Layout.astro head 注入，供各内联脚本 / Svelte 组件共用）
 interface Window {
-  __etherealI18n?: (key: string, fallback: string) => string;
+  __t: (key: string, fallback: string) => string;
   __etherealLangTag?: (lang: string) => string;
   __etherealSetLanguage?: (lang: string) => void;
   __etherealBigNum?: (

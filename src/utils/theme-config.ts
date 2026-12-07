@@ -1,42 +1,25 @@
 /**
- * 从 DOM 中读取主题配置 JSON（#theme-config）。
+ * 主题配置读取（全站唯一实现）。
  *
- * 缓存挂在 `window.__themeConfig` 上，而不是模块级变量——配置同时被三类消费者读取：
- *   1. Vite 打包的模块（profile-status / external-link-redirect，本文件）；
- *   2. esbuild 单独打包的经典脚本（banner-carousel / wave / post-like 等）；
- *   3. 组件内联脚本（WelcomePopup）。
- * 用模块级缓存会让 1 与 2/3 各持一份：内联脚本先解析后，本文件仍会再 parse 一次；
- * 更严重的是 setThemeConfig() 只更新模块缓存，经典脚本读到的仍是旧配置，
- * 「改完配置无需刷新」的语义因此对经典脚本失效。统一挂 window 才能三者共享。
- *
- * 缓存永不清除（null 也是有效缓存值，表示解析失败/无配置），与既有行为一致。
+ * 契约：Layout.astro 在 head 用 `th:inline="javascript"` 把 `theme.config` 赋给
+ * `window.__themeConfig`，之后所有消费者（Vite 模块、esbuild 经典脚本、组件内联脚本）
+ * 都只读这一份。这里不再自己解析 DOM JSON——历史上有过「DOM JSON + 模块缓存 +
+ * 内联脚本各自 parse」三套读法，导致 setThemeConfig 对经典脚本不生效。
  */
-// 配置是运行期 JSON，深层字段按各消费方自行断言；用 any 保持既有调用方的深层取值链
-// （如 config?.post?.actionBar?.rewardSetting）不必逐层断言。
+// 配置是运行期 JSON，深层字段由各消费方自行断言（如 config?.post?.actionBar?.rewardSetting），
+// 这里用 any 保持既有调用方的深层取值链不必逐层断言。
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ThemeConfigRaw = Record<string, any>;
-type ThemeConfigCache = ThemeConfigRaw | null | undefined;
+
+type ThemeConfigWindow = Window & {
+  __themeConfig?: ThemeConfigRaw | null;
+};
 
 export function getThemeConfig(): ThemeConfigRaw | null {
-  const w = window as unknown as { __themeConfig?: ThemeConfigCache };
-  if (w.__themeConfig !== undefined) return w.__themeConfig ?? null;
-
-  let config: ThemeConfigRaw | null = null;
-  try {
-    const el = document.getElementById("theme-config");
-    if (el?.textContent) config = JSON.parse(el.textContent);
-  } catch {
-    config = null;
-  }
-  w.__themeConfig = config;
-  return config;
+  return (window as ThemeConfigWindow).__themeConfig ?? null;
 }
 
-/**
- * 写入配置缓存（前端改配置后同步，实现同会话内的「热更新」）。
- * 必须写 window 上的同一份缓存，否则经典脚本与内联脚本读不到新值。
- */
+/** 前端改配置（如在线状态 PUT 写回）后同步缓存，实现同会话内「无需刷新」的热更新 */
 export function setThemeConfig(config: ThemeConfigRaw): void {
-  (window as unknown as { __themeConfig?: ThemeConfigCache }).__themeConfig =
-    config;
+  (window as ThemeConfigWindow).__themeConfig = config;
 }

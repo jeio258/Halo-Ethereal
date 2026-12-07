@@ -10,7 +10,7 @@ export interface ThemeConfig {
   footer: Footer;
   links: Links;
   external_link: ExternalLink;
-  /** 杂项设置（settings.yaml 的 misc 分组）：认证与 SEO，模板直读 theme.config?.misc?.xxx */
+  /** 杂项设置（settings.yaml 的 misc 分组）：认证与 SEO，模板直读 theme.config 的 misc 分组字段 */
   misc?: Misc;
 }
 

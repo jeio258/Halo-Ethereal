@@ -15,7 +15,6 @@
 //   同一位置提供清除入口，不新增控件
 // - 双实例同步：任一实例拿到实况（或清除定位）后广播，其余实例直接复用，
 //   避免「点了定位只有左栏更新、右栏仍是旧城市」
-// - 旧配置兼容：city 缺失时回退读取 2.1.0 的旧城市字段，升级后不丢已配置的城市
 // - 星期/月份文案复用 widget.calendar.* 词条（与站点日历单一来源）；日期行的单位、
 //   语序与分隔符由 widget.weather.dateFormat 词条决定，不在代码里写死中文语序
 // - 实例作用域取法同其他小组件，双实例各自一份时钟（card.__wxTimer 去重，元素离 DOM 自停）
@@ -134,12 +133,8 @@ const className = Astro.props.class;
     var card = widgetRoot.querySelector(".wx-card");
     if (!card) return;
 
-    // i18n 取词：Layout.astro 在 head 无条件注入 window.__etherealI18n（单一来源）
-    var t =
-      window.__etherealI18n ||
-      function (_k, fb) {
-        return fb;
-      };
+    // i18n 取词：Layout.astro 在 head 无条件注入 window.__t（唯一取词实现）
+    var t = window.__t;
     var langTag = (
       window.__etherealLangTag ||
       function () {
@@ -158,30 +153,13 @@ const className = Astro.props.class;
     var gpsTxt = gpsBtn ? gpsBtn.querySelector('[data-role="gpstext"]') : null;
 
     // ---- 后台配置：单一来源 ----
-    // 只读 head 里的 #theme-config JSON，与 src/utils/theme-config.ts 共用同一个
-    // window.__themeConfig 缓存（undefined 表示还没解析过；null 是解析失败的合法缓存值）。
-    // 之前把 city / tencent_key 另写一份到 data-*：同一配置在 DOM 出现两遍，Key 多一处
-    // 暴露面，且两处一旦漂移就会出现「后台改了配置前台不生效」。
-    function readThemeConfig() {
-      if (window.__themeConfig !== undefined) return window.__themeConfig;
-      var cfg = null;
-      try {
-        var el = document.getElementById("theme-config");
-        if (el && el.textContent) cfg = JSON.parse(el.textContent);
-      } catch (e) {
-        cfg = null;
-      }
-      window.__themeConfig = cfg;
-      return cfg;
-    }
-    var weatherCfg = (function () {
-      var cfg = readThemeConfig();
-      return (cfg && cfg.sidebar && cfg.sidebar.weather) || {};
-    })();
-    // 城市名（留空=按 IP / GPS 定位）；city 缺失时回退 2.1.0 的旧字段，升级不丢城市
-    var cityName = String(
-      weatherCfg.city || weatherCfg.default_city || "",
-    ).trim();
+    // Layout.astro 在 head 注入 window.__themeConfig（全站唯一配置入口），这里直接读；
+    // 不再自己 parse DOM，也不再把 city / tencent_key 冗余写进 data-*。
+    var themeCfg = window.__themeConfig || {};
+    var weatherCfg = (themeCfg.sidebar && themeCfg.sidebar.weather) || {};
+    // 城市名（留空=按 IP / GPS 定位）。该键在 2.2.0 及以前叫 default_city，
+    // 现已统一为 city；不再保留旧键回退分支，升级后需在后台重填（settings.yaml 已注明）
+    var cityName = String(weatherCfg.city || "").trim();
     // 腾讯 Key（留空=免 Key 链路）
     var tencentKey = String(weatherCfg.tencent_key || "").trim();
     // 实例标识：同页可能有多份实例（左栏 / 右栏 / 移动端列表），广播时用它排除自己

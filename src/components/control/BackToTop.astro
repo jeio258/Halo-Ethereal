@@ -436,11 +436,7 @@ import { Icon } from "astro-icon/components";
     if (!inner) return;
     // aria-expanded 必须挂在 <button> 上：外层 #back-to-toc-btn 无 role，会违反 aria-allowed-attr
     inner.setAttribute("aria-expanded", open ? "true" : "false");
-    var t =
-      window.__etherealI18n ||
-      function (_k, fb) {
-        return fb;
-      };
+    var t = window.__t;
     inner.setAttribute(
       "aria-label",
       open
