@@ -14,6 +14,7 @@ declare global {
     };
     // #theme-config JSON 解析缓存（scripts/assets/theme-config.ts 与 public 脚本共享契约）
     __themeConfig?: unknown;
+    __etherealUserEntry?: boolean;
     // 分享海报 qrcode.bundle.js 懒加载状态（scripts/assets/post-share.ts）
     __etherealQRState?: "loading" | "loaded" | "failed";
     __etherealQRCallbacks?: (() => void)[] | null;

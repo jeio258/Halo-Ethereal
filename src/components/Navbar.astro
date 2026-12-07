@@ -4,6 +4,7 @@ import Search from "./Search.svelte";
 import SiteLogo from "./SiteLogo.astro";
 import DisplaySettings from "./widget/DisplaySettings.svelte";
 import LanguageSwitch from "./widget/LanguageSwitch.svelte";
+import UserEntry from "./UserEntry.astro";
 import NavMenuPanel from "./widget/NavMenuPanel.astro";
 
 const className = Astro.props.class;
@@ -189,6 +190,9 @@ const className = Astro.props.class;
       >
         <LightDarkSwitch client:only="svelte" />
       </span>
+      <!-- 用户入口：未登录=登录（带 redirect_uri 回跳），已登录=账号面板。
+           与 Firedre 的 UserEntry 同方案，但登录态改为前端探测（Halo 主题拿不到请求级会话） -->
+      <UserEntry />
       <button
         th:aria-label="#{nav.menu}"
         th:name="#{nav.navMenu}"
@@ -216,6 +220,12 @@ const className = Astro.props.class;
 
 <script
   src={`${import.meta.env.BASE_URL.replace(/\/+$/, "")}/assets/navbar.js?v=${ASSET_VERSION}`}
+  defer
+  is:inline
+></script>
+
+<script
+  src={`${import.meta.env.BASE_URL.replace(/\/+$/, "")}/assets/user-entry.js?v=${ASSET_VERSION}`}
   defer
   is:inline
 ></script>
