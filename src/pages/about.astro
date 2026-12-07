@@ -4,6 +4,7 @@
 // flow-post 订阅；「个人简介」服务端直出纯文本、脚本再重建段落。两栏阈值 880px 大于内容
 // 列宽 872px，分栏暂不触发（已知预期）。
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { absoluteUrlExpr } from "../utils/site-url";
 import "../styles/about.css";
 ---
 
@@ -15,7 +16,7 @@ import "../styles/about.css";
     <!-- 独立页面 canonical（开关见「杂项设置 → SEO 设置」）；og 标签由 Layout.astro 统一输出 -->
     <link
       rel="canonical"
-      th:href="@{${site.url + singlePage.status.permalink}}"
+      th:href={absoluteUrlExpr("singlePage.status.permalink")}
       th:if="${theme.config?.misc?.seo?.enable_metadata != false}"
     />
   </Fragment>
