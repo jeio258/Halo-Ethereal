@@ -687,6 +687,13 @@ const className = Astro.props.class;
     }
 
     function openMeteoChain(name) {
+      // 纯数字是行政区划编码（adcode），只有腾讯链路认——免 Key 的 open-meteo
+      // geocoding 只接受城市名，拿 adcode 去查必然查不到，页面会死在「未找到该城市」。
+      // 这里直接退回 IP 定位，让访客至少看到本地天气；设置项 help 已注明该编码需配腾讯 Key。
+      if (name && /^\d+$/.test(name)) {
+        ipGeo();
+        return;
+      }
       if (name) return geocodeCity(name);
       var gc = getGpsCache();
       if (gc)
