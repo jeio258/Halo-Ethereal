@@ -1,38 +1,87 @@
 ---
 /**
- * 分组列表分页（设备页 / 照片页共用）：窗口式页码 + 省略号 + 上下页。
+ * 窗口式分页（页码窗口 + 省略号 + 上下页）——全站唯一实现。
  *
- * 两个调用方（equipments / photos）原先各有一份逐字相同的实现，唯一差异是
- * 「第 N 页 URL 怎么拼」——设备页是用固定路径 + group 查询串，照片页是走
- * photoUrl.list()。这里把该差异外提为 pageUrlExpr 参数，模板只保留一份。
+ * 起初只有设备页 / 照片页共用；后来首页 / 归档等「Halo 分页对象」列表、
+ * 技能 / 时间轴等「主题配置数据」列表各自又写了一份同款标记，同一套页码窗口
+ * 算法在四处维护。现在统一到这里：调用方只回答「第 N 页 URL 怎么拼」与
+ * 「当前页 / 总页数从哪来」，标记与窗口算法只有一份。
  *
- * 约定：pageUrlExpr 传**裸 Thymeleaf 表达式**（不含 ${}），可用 pageNumber /
- * currentGroup / pageSize 三个变量；页码 1 与末页的特殊分支复用同一表达式，
- * 由表达式内部的 pageNumber 判断处理，调用方不必再写两份。
+ * 三类调用方（差异全部外提为参数）：
+ *   · Halo 分页对象（posts / archives / moments / bangumis）：只给 prevUrl / nextUrl，
+ *     页码 URL 要先推导 basePath + queryString → 见 control/Pagination.astro 适配层。
+ *   · 主题配置数据列表（skills / timeline）：?page=N 且保留筛选参数，
+ *     变量由 utils/paged-list.ts 的 th:with 提供。
+ *   · 插件列表（photos / equipments）：页码 URL 走各自 finder，需额外绑定 pageSize。
+ *
+ * 约定：所有 *Expr 参数都传**裸 Thymeleaf 表达式**（不含 ${}），组件负责包成
+ * @{${...}}；pageUrlExpr 可用 pageNumber / currentGroup / pageSize 三个变量。
  */
 interface Props {
-  /** 分页上下文变量名（Halo 注入，如 equipments / photos） */
+  /** 分页对象变量名（Halo 注入，如 posts / photos）；默认 posts */
   context?: string;
-  /** 第 N 页 URL 的裸 Thymeleaf 表达式 */
+  /** 第 N 页路径表达式（必需） */
   pageUrlExpr: string;
   /** 追加到 th:with 的绑定（如照片页需要 pageSize），写在 targetUrl 之前 */
   extraWith?: string;
+  /** 当前页变量表达式，默认 ${context}.page；主题数据列表传 curPage */
+  curPageExpr?: string;
+  /** 总页数变量表达式，默认 ${context}.totalPages */
+  totalPagesExpr?: string;
+  /** 分页显隐条件，默认 ${context}.totalPages gt 1 */
+  visibleExpr?: string;
+  /** 上 / 下一页 URL 表达式（裸表达式，组件包成 @{${...}}），默认 ${context}.prevUrl / nextUrl */
+  prevUrlExpr?: string;
+  nextUrlExpr?: string;
+  /**
+   * 上 / 下一页 href 的**完整属性值**，优先于 prevUrlExpr / nextUrlExpr。
+   * 给「禁用态要输出空 href」的调用方用（@{} 包空串会退化成站点根路径 '/'，
+   * 与原有 ${''} 输出不一致）。
+   */
+  prevHref?: string;
+  nextHref?: string;
+  /** 上 / 下一页禁用条件，默认取 Halo 对象的 hasPrevious() / hasNext() */
+  prevDisabledExpr?: string;
+  nextDisabledExpr?: string;
   class?: string;
   style?: string;
 }
 
-const { context = "posts", pageUrlExpr, extraWith = "", style } = Astro.props;
+const {
+  context = "posts",
+  pageUrlExpr,
+  extraWith = "",
+  style,
+  curPageExpr,
+  totalPagesExpr,
+  visibleExpr,
+  prevUrlExpr,
+  nextUrlExpr,
+  prevHref,
+  nextHref,
+  prevDisabledExpr,
+  nextDisabledExpr,
+} = Astro.props;
 const className = Astro.props.class;
 
-const hasPages = `\${${context}.totalPages gt 1}`;
-const prevUrl = `@{\${${context}.prevUrl}}`;
-const nextUrl = `@{\${${context}.nextUrl}}`;
+const curPage = curPageExpr || `${context}.page`;
+const totalPages = totalPagesExpr || `${context}.totalPages`;
+const hasPages = `\${${visibleExpr || `${totalPages} gt 1`}}`;
+/** 把裸表达式包成 Thymeleaf 链接表达式 @{${...}}（属性值最终就是这个形状） */
+const linkExpr = (expr: string) => "@{${" + expr + "}}";
+const prevUrl = prevHref || linkExpr(prevUrlExpr || `${context}.prevUrl`);
+const nextUrl = nextHref || linkExpr(nextUrlExpr || `${context}.nextUrl`);
+const prevDisabled = prevDisabledExpr || `not ${context}.hasPrevious()`;
+const nextDisabled = nextDisabledExpr || `not ${context}.hasNext()`;
 
 // 页码窗口：当前页居中，两端各留 2 个，共最多 5 个
+// currentGroup 只有插件列表（photos / equipments）的 pageUrlExpr 会用到；
+// 主题数据列表没有 group 概念，不绑定它，避免多算一次 param.group 判空
+const withGroup = Astro.props.context !== undefined;
 const pageWindow = `
-  currentPage=\${${context}.page},
-  totalPages=\${${context}.totalPages},
-  currentGroup=\${#lists.isEmpty(param.group) ? null : param.group[0]},
+  currentPage=\${${curPage}},
+  totalPages=\${${totalPages}},
+  ${withGroup ? `currentGroup=\${#lists.isEmpty(param.group) ? null : param.group[0]},` : ""}
   ${extraWith ? extraWith + "," : ""}
   windowStart=\${currentPage le 3 ? 1 : (currentPage ge totalPages - 2 ? (totalPages - 4 gt 1 ? totalPages - 4 : 1) : currentPage - 2)},
   windowEnd=\${currentPage le 3 ? (totalPages lt 5 ? totalPages : 5) : (currentPage ge totalPages - 2 ? totalPages : currentPage + 2)}
@@ -55,7 +104,7 @@ const loopWith = `targetUrl=\${${pageUrlExpr}}`;
 >
   <a
     th:href={prevUrl}
-    th:classappend={`\${not ${context}.hasPrevious() ? ' disabled' : ''}`}
+    th:classappend={`\${${prevDisabled} ? ' disabled' : ''}`}
     th:aria-label="#{pagination.previous}"
     class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)"
   >
@@ -135,7 +184,7 @@ const loopWith = `targetUrl=\${${pageUrlExpr}}`;
   </div>
   <a
     th:href={nextUrl}
-    th:classappend={`\${not ${context}.hasNext() ? ' disabled' : ''}`}
+    th:classappend={`\${${nextDisabled} ? ' disabled' : ''}`}
     th:aria-label="#{pagination.next}"
     class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)"
   >

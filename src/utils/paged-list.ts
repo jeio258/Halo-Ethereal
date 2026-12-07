@@ -61,8 +61,9 @@ export function pagedListThWith(opts: PagedListOptions): string {
 /**
  * 分页导航块的 th:with（技能 / 时间轴页的页内分页，URL 用 ?page=N 并保留筛选参数）。
  *
- * 该块不需要分类计数与分页切片，只算分页状态 + 页码窗口，故与 pagedListThWith 分开：
- * 混在一起会让导航块多算 5 次 aggregates.sum。
+ * 只算分页状态与筛选分隔符：页码窗口（windowStart / windowEnd）由
+ * components/control/GroupPagination.astro 统一计算，避免同一算法在页面里再存一份。
+ * 与 pagedListThWith 分开是因为导航块不需要分类计数与切片（省掉 5 次 aggregates.sum）。
  */
 export function pagedNavThWith(opts: {
   group: string;
@@ -80,7 +81,5 @@ export function pagedNavThWith(opts: {
     `rawPage=\${param.page != null and param.page.length > 0 and param.page[0] matches '\\d+' ? #conversions.convert(param.page[0], 'java.lang.Integer') : 1}`,
     `curPage=\${rawPage > totalPages ? totalPages : (rawPage < 1 ? 1 : rawPage)}`,
     `sep=\${not #lists.isEmpty(param.${filterParam}) ? '?${filterParam}=' + param.${filterParam}[0] + '&' : '?'}`,
-    `windowStart=\${curPage le 3 ? 1 : (curPage ge totalPages - 2 ? (totalPages - 4 gt 1 ? totalPages - 4 : 1) : curPage - 2)}`,
-    `windowEnd=\${curPage le 3 ? (totalPages lt 5 ? totalPages : 5) : (curPage ge totalPages - 2 ? totalPages : curPage + 2)}`,
   ].join(", ");
 }
