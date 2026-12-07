@@ -1,12 +1,12 @@
 ---
-import EquipmentPagination from "../components/EquipmentPagination.astro";
+import GroupPagination from "../components/control/GroupPagination.astro";
 import FilterTabs from "../components/control/FilterTabs.astro";
 import PageHeader from "../components/control/PageHeader.astro";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 ---
 
 <MainGridLayout
-  title="${title + ' - ' + site.title}"
+  title="${title != null ? title + ' - ' + site.title : (singlePage != null ? singlePage.spec.title + ' - ' + site.title : site.title)}"
   description="#{page.equipments.description(${site.title})}"
 >
   <!-- 页面 <title> 由 Layout.astro 统一输出，此处不再重复定义 -->
@@ -16,7 +16,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     <!-- 标题区域 -->
     <PageHeader
       containerClass=""
-      titleExpr="${title}"
+      titleExpr="${title != null ? title : (singlePage != null ? singlePage.spec.title : #messages.msg('common.stat.gear'))}"
       title="装备管理"
       iconClass="icon-[material-symbols--devices-outline-rounded]"
       eyebrow="EQUIPMENTS"
@@ -24,13 +24,13 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
       filteredClearExpr="@{/equipments}"
       stats={[
         {
-          valueExpr: "${equipments.total}",
+          valueExpr: "${equipments != null ? equipments.total : 0}",
           value: "0",
           labelExpr: "#{common.stat.gear}",
           label: "装备",
         },
         {
-          valueExpr: "${#lists.size(groups)}",
+          valueExpr: "${groups != null ? #lists.size(groups) : 0}",
           value: "0",
           labelExpr: "#{common.stat.groups}",
           label: "分组",
@@ -39,13 +39,16 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     />
 
     <!-- 分组标签 -->
-    <div class="px-6 pb-5 md:px-9" th:if="${not #lists.isEmpty(groups)}">
+    <div
+      class="px-6 pb-5 md:px-9"
+      th:if="${groups != null and not #lists.isEmpty(groups)}"
+    >
       <div class="seg-scroll">
         <div class="seg" data-filter-seg>
           <span class="seg-thumb" aria-hidden="true"></span>
           <FilterTabs
             segmented
-            showIfExpr="${not #lists.isEmpty(groups)}"
+            showIfExpr="${groups != null and not #lists.isEmpty(groups)}"
             allHrefExpr="@{/equipments}"
             allActiveExpr="#lists.isEmpty(param.group)"
             eachExpr="group : ${groups}"
@@ -146,7 +149,13 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     </div>
   </section>
 
-  <EquipmentPagination context="equipments" class="mb-4 onload-animation" />
+  <div th:remove="tag" th:if="${equipments != null}">
+    <GroupPagination
+      context="equipments"
+      pageUrlExpr={`currentGroup != null ? (pageNumber == 1 ? '/equipments?group=' + currentGroup : '/equipments/page/' + pageNumber + '?group=' + currentGroup) : (pageNumber == 1 ? '/equipments' : '/equipments/page/' + pageNumber)`}
+      class="mb-4 onload-animation"
+    />
+  </div>
 
   <!-- 胶囊池滑块（filter-seg.js）：定位 / 点击预移动 / 滚动渐隐。
        Swup 换页后由 ScriptsPlugin 重执行（脚本内 window 单例幂等） -->

@@ -8,8 +8,8 @@ import PageHeader from "../components/control/PageHeader.astro";
 ---
 
 <MainGridLayout
-  title="${title + ' - ' + site.title}"
-  description="${title + ' - ' + site.title}"
+  title="${title != null ? title + ' - ' + site.title : (singlePage != null ? singlePage.spec.title + ' - ' + site.title : site.title)}"
+  description="${title != null ? title + ' - ' + site.title : (singlePage != null ? singlePage.spec.title + ' - ' + site.title : site.title)}"
 >
   <!-- 页面 <title> 由 Layout.astro 统一输出，此处不再重复定义 -->
   <!-- 头部卡：新版页头（modern，含图标水印）+ 周导航（题下按钮行 + 右区周范围）
@@ -17,7 +17,7 @@ import PageHeader from "../components/control/PageHeader.astro";
   <div class="card-base page-head-card onload-animation mb-4">
     <PageHeader
       containerClass=""
-      titleExpr="${title}"
+      titleExpr="${title != null ? title : (singlePage != null ? singlePage.spec.title : #messages.msg('widget.schedule.title'))}"
       title="日程日历"
       iconClass="icon-[material-symbols--event-note-outline-rounded]"
       eyebrow="SCHEDULE"
@@ -25,12 +25,14 @@ import PageHeader from "../components/control/PageHeader.astro";
       <!-- 当前周范围（状态、不可点）：排在订阅钮左侧，同排贴底、同高同圆角 -->
       <span
         slot="right"
+        th:if="${view != null}"
         class="inline-flex h-9.5 shrink-0 items-center whitespace-nowrap rounded-xl bg-(--btn-regular-bg) px-3.5 text-sm font-bold text-(--btn-content)"
         th:text="${view.weekStart + ' ~ ' + view.weekEnd}"
       >
         2026-07-21 ~ 2026-07-27
       </span>
       <a
+        th:if="${view != null}"
         th:href="@{/schedule-calendar.ics}"
         data-no-swup
         target="_blank"
@@ -46,7 +48,7 @@ import PageHeader from "../components/control/PageHeader.astro";
     <!-- 周切换按钮：标题下方一行（与其它页「分组池」同位同内距），左对齐；
          按钮取页头动作钮规格（38px / rounded-xl）。原位置（内容卡顶部、
          状态摘要之后）已移除，避免两处重复 -->
-    <div class="px-6 pb-5 md:px-9">
+    <div class="px-6 pb-5 md:px-9" th:if="${view != null}">
       <div class="flex flex-wrap items-center gap-2">
         <a
           th:href="@{/schedule-calendar(start=${view.previousWeekStart})}"
@@ -76,91 +78,101 @@ import PageHeader from "../components/control/PageHeader.astro";
   </div>
 
   <!-- 内容卡：状态摘要 + 日历 -->
-  <section class="card-base onload-animation mb-4 px-6 py-6 md:px-9">
+  <section
+    class="card-base onload-animation mb-4 px-6 py-6 md:px-9"
+    th:if="${view != null}"
+  >
     <!-- 状态摘要：scheduleSummary 来自 scheduleCalendarFinder.summary()（未来 90 天范围）。
          说明：路由注入的 view.summary.next 仅在当前浏览的周内查找下一事项，跨周的未来
          事项（如节假日）会显示"暂无"，故改用 Finder 的 summary() 获取更准确的下一事项 -->
     <div
+      th:remove="tag"
+      th:if="${scheduleCalendarFinder != null}"
       th:with="scheduleSummary=${scheduleCalendarFinder.summary()}"
-      class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2"
     >
-      <!-- 当前状态 -->
-      <div class="rounded-xl bg-(--btn-regular-bg) p-4">
-        <div class="mb-2 flex items-center gap-2 text-xs text-50">
-          <span class="icon-[material-symbols--check-circle-rounded] text-sm"></span>
-          <span th:text="#{page.schedule.currentStatus}">当前状态</span>
-        </div>
-        <div class="flex items-center gap-2.5">
-          <span
-            th:if="${scheduleSummary.current.busy}"
-            class="icon-[mingcute--fire-fill] shrink-0 text-xl text-orange-500 status-wiggle"
-          ></span>
-          <span
-            th:unless="${scheduleSummary.current.busy}"
-            class="icon-[mingcute--leaf-fill] shrink-0 text-xl text-green-500 status-pulse"
-          ></span>
-          <span
-            class="font-bold text-90"
-            th:text="${scheduleSummary.current.busy ? #messages.msg('page.schedule.statusBusy') : #messages.msg('page.schedule.statusIdle')}"
-          >
-            空闲中
-          </span>
-        </div>
-        <p
-          class="mt-2 text-sm text-50"
-          th:text="${scheduleSummary.current.text}"
-        >
-          当前空闲
-        </p>
-      </div>
-
-      <!-- 下一事项 -->
-      <div class="rounded-xl bg-(--btn-regular-bg) p-4">
-        <div class="mb-2 flex items-center gap-2 text-xs text-50">
-          <span class="icon-[material-symbols--hourglass-top] text-sm"></span>
-          <span th:text="#{page.schedule.nextItem}">下一事项</span>
-        </div>
-        <div th:remove="tag" th:if="${scheduleSummary.next != null}">
-          <div
-            class="font-bold text-90"
-            th:text="${scheduleSummary.next.title}"
-          >
-            事项标题
+      <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <!-- 当前状态 -->
+        <div class="rounded-xl bg-(--btn-regular-bg) p-4">
+          <div class="mb-2 flex items-center gap-2 text-xs text-50">
+            <span class="icon-[material-symbols--check-circle-rounded] text-sm"></span>
+            <span th:text="#{page.schedule.currentStatus}">当前状态</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span
+              th:if="${scheduleSummary.current.busy}"
+              class="icon-[mingcute--fire-fill] shrink-0 text-xl text-orange-500 status-wiggle"
+            ></span>
+            <span
+              th:unless="${scheduleSummary.current.busy}"
+              class="icon-[mingcute--leaf-fill] shrink-0 text-xl text-green-500 status-pulse"
+            ></span>
+            <span
+              class="font-bold text-90"
+              th:text="${scheduleSummary.current.busy ? #messages.msg('page.schedule.statusBusy') : #messages.msg('page.schedule.statusIdle')}"
+            >
+              空闲中
+            </span>
           </div>
           <p
-            class="mt-1 text-sm text-(--primary)"
-            th:text="${scheduleSummary.next.text}"
+            class="mt-2 text-sm text-50"
+            th:text="${scheduleSummary.current.text}"
           >
-            30 分钟后开始
+            当前空闲
           </p>
-          <time
-            class="mt-1 block text-xs text-30"
-            th:datetime="${scheduleSummary.next.startTime}"
-            th:text="${scheduleSummary.next.startTime}"
-          >
-            2026-07-27 10:00
-          </time>
         </div>
-        <p
-          th:if="${scheduleSummary.next == null}"
-          class="mt-1 text-sm text-30"
-          th:text="#{page.schedule.noNextItem}"
-        >
-          暂无待办事项
-        </p>
+
+        <!-- 下一事项 -->
+        <div class="rounded-xl bg-(--btn-regular-bg) p-4">
+          <div class="mb-2 flex items-center gap-2 text-xs text-50">
+            <span class="icon-[material-symbols--hourglass-top] text-sm"></span>
+            <span th:text="#{page.schedule.nextItem}">下一事项</span>
+          </div>
+          <div th:remove="tag" th:if="${scheduleSummary.next != null}">
+            <div
+              class="font-bold text-90"
+              th:text="${scheduleSummary.next.title}"
+            >
+              事项标题
+            </div>
+            <p
+              class="mt-1 text-sm text-(--primary)"
+              th:text="${scheduleSummary.next.text}"
+            >
+              30 分钟后开始
+            </p>
+            <time
+              class="mt-1 block text-xs text-30"
+              th:datetime="${scheduleSummary.next.startTime}"
+              th:text="${scheduleSummary.next.startTime}"
+            >
+              2026-07-27 10:00
+            </time>
+          </div>
+          <p
+            th:if="${scheduleSummary.next == null}"
+            class="mt-1 text-sm text-30"
+            th:text="#{page.schedule.noNextItem}"
+          >
+            暂无待办事项
+          </p>
+        </div>
       </div>
     </div>
 
     <!-- 周历网格 -->
-    <div class="grid grid-cols-1 gap-3 md:grid-cols-7">
+    <div
+      class="grid grid-cols-1 gap-3 md:grid-cols-7"
+      th:if="${view != null and not #lists.isEmpty(view.days)}"
+    >
       <div
         th:each="day, dayStat : ${view.days}"
-        th:with="isToday=${day.date == #strings.substring(view.serverTime, 0, 10)}"
+        th:with="isToday=${day.date != null and view.serverTime != null ? day.date == #strings.substring(view.serverTime, 0, 10) : false}"
         class="min-h-24 rounded-xl border p-3 transition"
         th:style="${isToday} ? 'border-color: color-mix(in oklab, var(--primary) 40%, transparent); background: color-mix(in oklab, var(--primary) 6%, transparent)' : 'border-color: transparent; background: var(--btn-regular-bg)'"
       >
         <div class="mb-2 flex items-baseline justify-between">
           <span
+            th:if="${day.date != null}"
             class="text-xs font-bold"
             th:classappend="${isToday} ? 'text-(--primary)' : 'text-75'"
             th:text="${#temporals.dayOfWeekNameShort(#temporals.createDate(day.date, 'yyyy-MM-dd'))}"
@@ -170,7 +182,7 @@ import PageHeader from "../components/control/PageHeader.astro";
           <span
             class="text-xs"
             th:classappend="${isToday} ? 'text-(--primary)' : 'text-30'"
-            th:text="${#strings.substring(day.date, 5)}"
+            th:text="${day.date != null ? #strings.substring(day.date, 5) : ''}"
           >
             07-27
           </span>
@@ -206,6 +218,7 @@ import PageHeader from "../components/control/PageHeader.astro";
     <!-- 即将开始 -->
     <div
       th:remove="tag"
+      th:if="${scheduleCalendarFinder != null}"
       th:with="upcomingItems=${scheduleCalendarFinder.upcoming(6)}"
     >
       <div class="mt-8 mb-4 flex items-center gap-3 text-lg font-bold text-90">
@@ -289,5 +302,19 @@ import PageHeader from "../components/control/PageHeader.astro";
         </p>
       </div>
     </div>
+  </section>
+
+  <!-- 插件缺失 / 未注入周视图时的空状态：保持页头 / 菜单 / 页脚完整 -->
+  <section
+    th:if="${view == null}"
+    class="card-base onload-animation mb-4 px-6 py-16 text-center text-50"
+  >
+    <span class="icon-[material-symbols--event-busy-rounded] text-5xl text-30"></span>
+    <p
+      class="mt-4 text-sm"
+      th:text="${scheduleCalendarFinder == null ? #messages.msg('widget.schedule.notInstalled') : #messages.msg('page.schedule.emptyUpcoming')}"
+    >
+      未安装日程日历插件
+    </p>
   </section>
 </MainGridLayout>
