@@ -4,8 +4,8 @@
 // 契约声明见 <html th:fragment="html (head, content)">，构建后输出 templates/layout.html。
 // 该模板仅作为插件页的兜底外壳，复用全局样式 + 导航栏 + 页脚；侧边栏小组件、
 // banner、Swup 过渡、访客样式覆盖等不在契约范围内（契约只传 head / content 两个槽位）。
-import Navbar from "../components/Navbar.astro";
-import Footer from "../components/Footer.astro";
+import Navbar from "../components/nav/Navbar.astro";
+import Footer from "../components/footer/Footer.astro";
 import {
   DEFAULT_THEME,
   LIGHT_MODE,
@@ -26,14 +26,28 @@ import "../styles/utilities.css";
 import "../styles/variables.css";
 import "../styles/base.css";
 import "../styles/theme-transition.css";
-import "../styles/components.css";
+// 组件样式按页族拆分（见 src/styles/components/）：插件页只用跨页必需的段
+import "../styles/components/base.css";
+import "../styles/components/layout.css";
+import "../styles/components/banner.css";
+import "../styles/components/navbar.css";
+import "../styles/components/toc.css";
+import "../styles/components/surfaces.css";
+import "../styles/components/filters.css";
 import "../styles/markdown.css";
 import "../styles/transition.css";
 import "../styles/speed.css";
 import "../styles/scrollbar.css";
 
-const themeSettingScript = `<script type="application/json" id="theme-config" th:inline="javascript">
-       /*[[\${theme.config}]]*/
+// 主题配置只在 head 注入一次：window.__themeConfig 是全站唯一读取入口。
+// 打包脚本经 utils/theme-config.ts 读它，内联脚本直接读 window；
+// 不再额外输出 <script type="application/json"> 让各方各自 JSON.parse。
+const themeSettingScript = `<script th:inline="javascript">
+      window.__themeConfig = /*[[\${theme.config}]]*/ null;
+      // 上下文路径（@{/} 会带部署子路径，根路径时为 "/"）：
+      // 客户端脚本拼 /login、/uc、/console、/logout 这类 Halo 固定路由时必须带上它，
+      // 否则站点部署在子路径（如 https://x/blog）时会跳到域根。
+      window.__etherealCtx = /*[[@{/}]]*/ "/";
     </script>`;
 
 // th:block 无法作为 Astro JSX 标签（含冒号），按 halo:comment 惯例用字符串注入
@@ -79,7 +93,9 @@ const contentSlot = `<th:block th:replace="\${content}" />`;
       // 后台配色配置（与 Layout.astro 同式，供下方暗色模式初始化读取）
       var __ecs =
         /*[[${theme.config?.style?.colorScheme?.color_scheme}]]*/ "auto";
-      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme ?: theme.config?.style?.colorScheme?.enable_change_color_scheme}]]*/ true;
+      // 开关只有一个来源：layout.mobileMenu.enable_change_color_scheme
+      // （旧 style.colorScheme.enable_change_color_scheme 已不存在，不再留 Elvis 兜底分支）
+      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme}]]*/ true;
     </script>
     <script
       is:inline

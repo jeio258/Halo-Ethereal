@@ -10,6 +10,8 @@ export interface ThemeConfig {
   footer: Footer;
   links: Links;
   external_link: ExternalLink;
+  /** 杂项设置（settings.yaml 的 misc 分组）：认证与 SEO，模板直读 theme.config 的 misc 分组字段 */
+  misc?: Misc;
 }
 
 /** 扩展页面设置：朋友圈 / 时间轴 / 技能 / 关于页面（后台未配置的子组可能缺失，均视为可选） */
@@ -602,14 +604,22 @@ export interface SidebarSiteStats {
 }
 
 export interface SidebarWeather {
+  /** 腾讯位置服务 Key：可选。填写后天气组件优先走腾讯链路（更贴近国内天气口径），同时供欢迎弹窗 IP 定位复用；留空（默认）则天气走免 Key 的 open-meteo 链路 */
   tencent_key?: string;
-  default_city?: string;
+  /** 时间天气组件城市名（如「芜湖」），留空 = 按访客 IP 自动定位；旧版本字段名由组件侧回退读取 */
+  city?: string;
+  /** 显示「使用精确定位」按钮（仅城市留空时生效），缺省关闭 */
+  gps?: boolean;
 }
 
 export interface SidebarHitokoto {
   hitokoto_api?: string;
   fallback_text?: string;
   fallback_source?: string;
+  /** 自动轮转开关，缺省关闭 */
+  auto_rotate?: boolean;
+  /** 轮转间隔秒数（10–600，缺省 30），仅 auto_rotate 开启时生效 */
+  rotate_interval?: number;
 }
 
 export interface SidebarMusic {
@@ -689,10 +699,10 @@ export interface SidebarProfileStatusText {
 /**
  * 侧边栏条目。除「自定义HTML」外，条目只承载「小组件 + 吸顶」两项，
  * 各小组件的详细配置见 SidebarSiteStats / SidebarWeather / SidebarHitokoto /
- * SidebarMusic / SidebarSchedule。
+ * SidebarMusic / SidebarSchedule / SidebarCalendar。
  */
 export interface Widget {
-  /** 小组件标识：profile / announcement / popular-posts / categories / tag / music / hitokoto / site-stats / weather / schedule / html */
+  /** 小组件标识：profile / announcement / popular-posts / categories / tag / music / hitokoto / site-stats / weather / schedule / calendar / html */
   value: string;
   /**
    * 是否吸顶（默认 true）。
@@ -893,6 +903,24 @@ export interface ExternalLink {
   avatar?: string;
   open_new_window?: boolean;
   whitelist?: string;
+}
+
+// ========== 杂项设置（misc 分组）==========
+export interface Misc {
+  /** 认证设置：登录界面走主题界面还是 Halo 默认（public/gateway_fragments 直接读取） */
+  auth?: MiscAuth;
+  /** SEO 设置 */
+  seo?: MiscSeo;
+}
+
+export interface MiscAuth {
+  /** 登录界面：theme 主题认证界面 / halo Halo 默认 */
+  loginPage?: string;
+}
+
+export interface MiscSeo {
+  /** 输出 canonical 与社交分享标签，缺省 true（已由插件提供同类标签的站点可关闭） */
+  enable_metadata?: boolean;
 }
 
 export type LIGHT_DARK_MODE =

@@ -3,9 +3,8 @@ import { getThemeConfig } from "./theme-config";
 import type { ExternalLink } from "../types/config";
 import { lockPageScroll, unlockPageScroll } from "./scroll-lock";
 
-// 客户端 i18n：复用 Layout.astro 注入的全局助手（缺失时退化为回退文案）
-const t =
-  window.__etherealI18n ?? ((_key: string, fallback: string) => fallback);
+// 取词函数由 Layout.astro 注入（window.__t，唯一实现；env.d.ts 已声明为必需）
+const t = window.__t;
 /** 简单 {0} 占位符替换，与 i18n 参数格式一致 */
 function fmt(msg: string, ...args: (string | number)[]): string {
   return String(msg).replace(/\{(\d+)\}/g, (m, i) =>

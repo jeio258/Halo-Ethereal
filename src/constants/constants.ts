@@ -7,8 +7,6 @@
 //   banner-sync.ts——改任何一处必须同步其余
 export const BANNER_EXTEND_ROUNDING = 4;
 
-export const PAGE_SIZE = 8;
-
 export const LIGHT_MODE = "light",
   DARK_MODE = "dark",
   AUTO_MODE = "auto";
@@ -80,7 +78,7 @@ export function invalidateCssVhViewportHeight(): void {
   cachedVhViewportHeight = 0;
 }
 
-// 全屏首页波浪下移量在 components.css #wave-container 全屏规则内（translateY
+// 全屏首页波浪下移量在 styles/components/layout.css #wave-container 全屏规则内（translateY
 // 追加 +20%）：百分比随 h-28/32/36 断点等比下移，固定像素会留残余实心带；
 // 仅全屏首页生效，横幅模式与其他页面保持原样
 
@@ -89,21 +87,8 @@ export const MAIN_PANEL_OVERLAPS_BANNER_HEIGHT = 3.5;
 
 // Page width: rem（两栏总宽 = 内容列 64 + px-4 2 + 侧栏 17.5 + gap 1 = 84.5）
 // ⚠️ Layout.astro 内联覆盖到 <html>，改宽度必须同步 variables.css；
-// 三栏总宽（103rem）与 TOC 隐藏断点见 components.css
+// 三栏总宽（103rem）与 TOC 隐藏断点见 src/styles/components/layout.css
 export const PAGE_WIDTH = 84.5;
-
-// Banner 响应式常量
-export const BANNER_MIN_HEIGHT_PX = 180;
-export const BANNER_TABLET_BREAKPOINT = 768;
-export const BANNER_TITLE_MIN_SIZE_REM = 1.8;
-export const BANNER_TITLE_MAX_SIZE_REM = 3.5;
-export const BANNER_TITLE_VW_MULTIPLIER = 0.007;
-
-// 移动端副标题字号阶梯（断点 → rem）
-export const BANNER_SUBTITLE_480 = 1.0;
-export const BANNER_SUBTITLE_640 = 1.125;
-export const BANNER_SUBTITLE_767 = 1.25;
-export const BANNER_SUBTITLE_DEFAULT = 1.5;
 
 // Swup visit:end 恢复延迟（ms）
 export const SWUP_VISIT_END_DELAY = 200;

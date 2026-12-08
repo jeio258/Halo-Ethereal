@@ -1,10 +1,10 @@
 ---
 import BackToTop from "../components/control/BackToTop.astro";
 import CategoryBar from "../components/control/CategoryBar.astro";
-import Footer from "../components/Footer.astro";
-import HomeMoments from "../components/HomeMoments.astro";
+import Footer from "../components/footer/Footer.astro";
+import HomeMoments from "../components/moment/HomeMoments.astro";
 import ImageWrapper from "../components/misc/ImageWrapper.astro";
-import Navbar from "../components/Navbar.astro";
+import Navbar from "../components/nav/Navbar.astro";
 import MobileSideBar from "../components/widget/MobileSideBar.astro";
 import RightSideBar from "../components/widget/RightSideBar.astro";
 import SideBar from "../components/widget/SideBar.astro";
@@ -116,19 +116,36 @@ const {
     th:classappend="${mobileActive ? ' banner-mobile-enabled' : ''}"
     class="absolute z-10 w-full overflow-hidden transition duration-[var(--dur-banner,700ms)]"
   >
-    <!-- 首页单图 Banner 预加载：imagesrcset/imagesizes 与下方 <img> 复用同一表达式
-         （bannerSrcsetExpr），保证预加载档位与实际选中一致；Thymeleaf 没有
-         th:imagesrcset，只能借 th:attr 拼属性名。 -->
+    <!-- 首页 Banner 首帧预加载（单图 / 轮播各一条，互斥）：imagesrcset/imagesizes
+         与下方 <img> 复用同一表达式（bannerSrcsetExpr / carouselSrcsetExpr），
+         保证预加载选中的候选与 <img> 完全一致——否则会各下一份，首屏请求翻倍。
+         Thymeleaf 没有 th:imagesrcset，只能借 th:attr 拼属性名。
+         轮播那条的 th:with 把首图绑到 img，直接复用轮播 <img> 的 src/srcset 表达式
+         （同一元素上的 th:with 对该元素的 th:href/th:attr 可见，Halo 的 Thymeleaf
+         3.1 实测）；门控与轮播首帧的 eager/high 条件严格一致（!mobileActive），
+         移动端独立来源开启时不在这里预载——由 banner-src-switch.js 升级激活端首图。 -->
     {isHomePage && (
-      <link
-        rel="preload"
-        as="image"
-        fetchpriority="high"
-        imagesizes="100vw"
-        th:if="${mode == 'single' and !isVideo and !mobileActive and !#strings.isEmpty(rawSrc)}"
-        th:href="${rawSrc}"
-        th:attr={"imagesrcset=" + bannerSrcsetExpr()}
-      />
+      <>
+        <link
+          rel="preload"
+          as="image"
+          fetchpriority="high"
+          imagesizes="100vw"
+          th:if="${mode == 'single' and !isVideo and !mobileActive and !#strings.isEmpty(rawSrc)}"
+          th:href="${rawSrc}"
+          th:attr={"imagesrcset=" + bannerSrcsetExpr()}
+        />
+        <link
+          rel="preload"
+          as="image"
+          fetchpriority="high"
+          imagesizes="100vw"
+          th:if="${mode == 'carousel' and !mobileActive and !#lists.isEmpty(theme.config?.style?.bannerStyle?.carousel?.images)}"
+          th:with="img=${theme.config?.style?.bannerStyle?.carousel?.images[0]}"
+          th:href={carouselImgSrcExpr()}
+          th:attr={"imagesrcset=" + carouselSrcsetExpr()}
+        />
+      </>
     )}
     <!-- 注意：下方三个 #banner 分支（单图 / 视频 / 轮播）由互斥的 th:if 保证
        同一时刻仅一个渲染，id 才不冲突；新增/调整分支条件时务必保持互斥 -->
@@ -138,6 +155,10 @@ const {
       class="banner-reveal relative h-full w-full overflow-hidden opacity-0 scale-105 transition duration-[var(--dur-banner,700ms)]"
     >
       <div class="pointer-events-none absolute inset-0 bg-opacity-50 transition dark:bg-black/10"></div>
+      <!-- 首帧优先级契约：首帧 eager + fetchpriority=high + decoding=async，非首帧
+         lazy + low（轮播分支按 imgStat.index 区分）。不能写成「静态属性 + 条件删除」：
+         th:attr 的 null 会把同名自然属性一并删掉（Thymeleaf 3.1 实测），移动端独立
+         来源开启时首图会连 loading 都不输出，故用三元表达式显式给出两个分支 -->
       <!-- 移动端独立来源开启时两端都可能被隐藏：首图按 mobileActive 降级 lazy，
          由 banner-src-switch.js 在激活时升级 eager，避免隐藏端下载 -->
       <!-- 全宽 Banner 显式输出 srcset/sizes：Halo 2.22+ 会对无 srcset 的 <img>
@@ -192,6 +213,9 @@ const {
     >
       <!-- 包裹层用 contents 不产生盒子，.banner-slide 的绝对定位仍以 #banner
            为包含块（CSS 均为后代选择器） -->
+      <!-- 首帧（imgStat.index == 0）eager + high、其余 lazy + low，index 0 由
+           th:classappend 加 .active 立即显示；非首帧 display:none + lazy，浏览器不下载，
+           只在轮播切到它之前由 banner-carousel.js 空闲预取一张（硬上限见该脚本） -->
       <div
         class="contents"
         th:each="img, imgStat : ${theme.config?.style?.bannerStyle?.carousel?.images}"
@@ -655,11 +679,8 @@ const {
     // 随机钓鱼 - 点击按钮鱼钩摇摆 1.5 秒后随机跳转朋友圈文章
     // 放到 swup-container 外部 + 事件委托，保证直接访问和 Swup 导航都生效
     (function () {
-      var t =
-        window.__etherealI18n ||
-        function (_key, fallback) {
-          return fallback;
-        };
+      // i18n 取词：Layout.astro 在 head 无条件注入 window.__t（唯一取词实现）
+      var t = window.__t;
       var SPIN_DELAY = 1500; // 摇摆等待时长（ms）
       var spinning = false; // 防止重复点击
 

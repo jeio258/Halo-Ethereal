@@ -465,7 +465,7 @@ function applyBannerExtend(mode: BannerDisplayMode): void {
 
 /** 应用壁纸模式：写 html[data-banner-display] + 切 body.enable-banner +
  *  重算延伸像素；切换时临时加 html.banner-mode-transitioning 启用平滑过渡
- *  （components.css 中同名规则），并派发 bannerModeChange 事件供外部监听 */
+ *  （styles/components/banner.css 中同名规则），并派发 bannerModeChange 事件供外部监听 */
 /** 过渡窗口的收尾定时器（全局唯一）。快速连点 / 连续切换时若不清掉上一个定时器，
  *  它会在新一轮过渡的中途把 banner-mode-transitioning 摘掉，过渡被打断、元素瞬跳
  *  到终点 —— 即「壁纸闪一下、没有过渡」 */

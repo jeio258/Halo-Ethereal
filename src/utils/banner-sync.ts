@@ -1,6 +1,6 @@
 // Banner / 波浪 / is-home 同步逻辑（滚动处理见 scroll-manager.ts）。
 // 全屏模式（displayMode == 'fullscreen'）由 <html data-banner-display> 标记，
-// 与 CSS（components.css / variables.css 的 html[data-banner-display=fullscreen]）
+// 与 CSS（styles/components/banner.css / variables.css 的 html[data-banner-display=fullscreen]）
 // 同源，不再维护 body.banner-fullscreen class。
 // 高度数值的权威定义在 constants.ts（BANNER_HEIGHT / *_EXTEND / *_HOME 等）。
 import {
@@ -47,7 +47,7 @@ function isHomeSwitching(): boolean {
 }
 
 // 同步 body.is-home。波浪位置完全由 CSS 驱动（body.is-home + data-banner-display +
-// --banner-height-extend，见 components.css），与网格/横幅同 --dur-banner 同帧切换，
+// --banner-height-extend，见 styles/components/banner.css），与网格/横幅同 --dur-banner 同帧切换，
 // 无需 JS 顺序处理（Safari 首帧 getComputedStyle 读不到 head 刚写入的值）。
 function syncHomeClass(pathname = window.location.pathname) {
   document.body.classList.toggle("is-home", isHomePath(pathname));

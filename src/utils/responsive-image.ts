@@ -3,6 +3,11 @@
  * 缩略图统一走 Halo 官方 thumbnail.gen(uri, size)（Halo 2.19+，档位 s/m/l/xl =
  * 400/800/1200/1600），主题不再自己拼图片 URL 参数；外部图床的图片由 Halo 重定向回原图。
  * Astro 不对含 ${...} 的属性值做插值，故表达式必须由本文件生成后以纯属性输出。
+ *
+ * 主题静态资源（/themes/**）一律不生成 srcset：Halo 对主题目录下的文件不做缩略，
+ * 400w 与 1920w 返回字节完全相同的原图，多档候选只会白占请求槽与预加载体积。
+ * 图片的 sizes 也与 srcset 同放在本文件：sizes 一旦与真实显示宽度脱节，浏览器就会
+ * 在错误档位上取图（过小发虚 / 过大白付流量），两者必须成对维护。
  */
 
 /** 官方 ThumbnailSize 档位；改动需与 Halo 的枚举保持一致 */
@@ -22,8 +27,30 @@ const CARD_TIERS: readonly ThumbTier[] = THUMB_TIERS.slice(0, 2);
 const ORIGINAL_SRCSET_WIDTH = 3840;
 
 /**
+ * 主题静态资源路径前缀。Halo 只对附件（/upload/**）与可代理的外部图做缩略，
+ * /themes/** 原样返回原图——给它拼 thumbnail.gen 等于同一份原图挂四个档位说明符。
+ */
+/**
+ * 卡片封面 sizes：桌面按列表模式上限取值 = 内容列 1024px × --post-card-cover-width(34%)
+ * ≈ 348px；网格模式封面为卡片宽减 2rem（约 298px），348px 对两者都够用且不会超选到
+ * 800 档。移动端 = 100vw − 卡片 mx-4 与页面 px-4（4rem）。与 variables.css 的封面占比成对。
+ */
+export const cardCoverSizes = "(min-width: 768px) 348px, calc(100vw - 4rem)";
+
+/**
+ * 文章封面 sizes：封面在正文列内满宽，正文列宽 = min(64rem, 视口 − 侧栏 17.5rem −
+ * 页面 px-4 2rem − gap 1rem)，即 ≥84.5rem 时恒为 1024px、768~84.5rem 间为
+ * 100vw − 20.5rem、<768px 单列满宽（页面此时无 px-4）。不给 50vw：正文列是固定
+ * 上限而非视口比例，50vw 在 1024~2048px 视口下会小于真实列宽（1024px），浏览器
+ * 会选小档把封面拉虚。三栏模式在 80~103rem 区间列宽更窄，此处取两栏上界（宁可
+ * 多一档也不发虚），不引入运行期不可判定的布局模式分支。
+ */
+export const postCoverSizes =
+  "(min-width: 84.5rem) 1024px, (min-width: 48rem) calc(100vw - 20.5rem), 100vw";
+
+/**
  * 生成 srcset 的完整 Thymeleaf 表达式（含 ${...}）：逐档调用 thumbnail.gen 拼成候选串，
- * URL 为空时返回 null（Thymeleaf 会移除属性），避免对空地址调用缩略图接口。
+ * URL 为空或为主题静态资源时返回 null（Thymeleaf 会移除属性），避免对空地址调用缩略图接口。
  * 用 SpEL 拼接而不是 |...| 字面量替换：字面量替换无法在外层套空值三元。
  * @param urlToken 图片 URL 的 Thymeleaf token（"rawSrc" / "img" / "post.spec.cover"）
  * @param tiers 使用的档位（卡片传 CARD_TIERS）
@@ -41,10 +68,24 @@ function thumbSrcset(
   if (withOriginal) {
     candidates.push(urlToken + " + ' " + ORIGINAL_SRCSET_WIDTH + "w'");
   }
+  // 前置判定两条（SpEL 的 or 短路求值，isEmpty 先挡住 null）：
+  //  · URL 为空 → 属性不渲染；
+  //  · thumbnail.gen 不可用（如 Halo Pro 2.25 把原 URL 原样返回，s 档 == 原 URL）→
+  //    各档地址相同，输出 srcset 只会让浏览器按描述符误判分辨率，同样不输出。
+  //
+  // 注意：曾尝试对主题静态资源（/themes/**）整体不输出 srcset，**无效**——
+  // Halo 的 ThumbnailImgTagPostProcessor 会在渲染期对所有 <img> 无条件补 srcset
+  // （sizes 缺失时还会塞一份它自己的默认 sizes），主题层无法阻止。因此这里保留本
+  // 文件的档位/顺序（卡片两档、正文四档、Banner 四档+原图），至少保证 sizes 与实际
+  // 显示宽度成对；彻底消除主题静态资源的多余档位只能在 Halo 侧解决。
   return (
     "${#strings.isEmpty(" +
     urlToken +
-    ") ? null : " +
+    ") or thumbnail.gen(" +
+    urlToken +
+    ", 's') == " +
+    urlToken +
+    " ? null : " +
     candidates.join(" + ', ' + ") +
     "}"
   );
@@ -65,7 +106,7 @@ export function carouselImgSrcExpr(): string {
   return "${img}";
 }
 
-/** 卡片封面 srcset（两档，见 CARD_TIERS） */
+/** 卡片封面 srcset（两档，见 CARD_TIERS；sizes 见 cardCoverSizes） */
 export function cardCoverSrcsetExpr(): string {
   return thumbSrcset("post.spec.cover", CARD_TIERS);
 }
@@ -75,7 +116,7 @@ export function cardCoverSrcExpr(): string {
   return "${post.spec.cover}";
 }
 
-/** 文章封面 srcset：内容列全宽，四档 */
+/** 文章封面 srcset：内容列全宽，四档（sizes 见 postCoverSizes） */
 export function postCoverSrcsetExpr(): string {
   return thumbSrcset("post.spec.cover");
 }

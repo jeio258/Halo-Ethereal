@@ -1,8 +1,8 @@
 ---
-import ConfigCarrier from "../components/ConfigCarrier.astro";
-import FullscreenHeroEffect from "../components/FullscreenHeroEffect.astro";
+import ConfigCarrier from "../components/misc/ConfigCarrier.astro";
+import FullscreenHeroEffect from "../components/effects/FullscreenHeroEffect.astro";
 import WelcomePopup from "../components/control/WelcomePopup.astro";
-import WaveEffect from "../components/WaveEffect.astro";
+import WaveEffect from "../components/effects/WaveEffect.astro";
 import {
   speedCustomStyleThWith,
   speedCustomStyleThExpr,
@@ -77,6 +77,11 @@ const i18nInlineScript = `<script th:inline="javascript">
     "display.sakura": \`[(#{display.sakura})]\`,
     "nav.language": \`[(#{nav.language})]\`,
     "nav.lightDark": \`[(#{nav.lightDark})]\`,
+    "nav.login": \`[(#{nav.login})]\`,
+    "nav.account": \`[(#{nav.account})]\`,
+    "nav.userCenter": \`[(#{nav.userCenter})]\`,
+    "nav.admin": \`[(#{nav.admin})]\`,
+    "nav.logout": \`[(#{nav.logout})]\`,
     "widget.music.noPlaying": \`[(#{widget.music.noPlaying})]\`,
     "widget.music.lyrics": \`[(#{widget.music.lyrics})]\`,
     "widget.music.volume": \`[(#{widget.music.volume})]\`,
@@ -94,12 +99,29 @@ const i18nInlineScript = `<script th:inline="javascript">
     "widget.music.progress": \`[(#{widget.music.progress})]\`,
     "widget.music.noCover": \`[(#{widget.music.noCover})]\`,
     "widget.music.cover": \`[(#{widget.music.cover})]\`,
-    "widget.weather.loading": \`[(#{widget.weather.loading})]\`,
     "widget.weather.error": \`[(#{widget.weather.error})]\`,
-    "widget.weather.noKey": \`[(#{widget.weather.noKey})]\`,
-    "widget.weather.updated": \`[(#{widget.weather.updated})]\`,
+    "widget.weather.dateFormat": \`[(#{widget.weather.dateFormat})]\`,
     "widget.weather.humidity": \`[(#{widget.weather.humidity})]\`,
-    "widget.weather.busy": \`[(#{widget.weather.busy})]\`,
+    "widget.weather.fetching": \`[(#{widget.weather.fetching})]\`,
+    "widget.weather.gps": \`[(#{widget.weather.gps})]\`,
+    "widget.weather.gpsLocating": \`[(#{widget.weather.gpsLocating})]\`,
+    "widget.weather.gpsDenied": \`[(#{widget.weather.gpsDenied})]\`,
+    "widget.weather.gpsUnsupported": \`[(#{widget.weather.gpsUnsupported})]\`,
+    "widget.weather.gpsClear": \`[(#{widget.weather.gpsClear})]\`,
+    "widget.weather.currentLoc": \`[(#{widget.weather.currentLoc})]\`,
+    "widget.weather.noCity": \`[(#{widget.weather.noCity})]\`,
+    "widget.weather.locFail": \`[(#{widget.weather.locFail})]\`,
+    "widget.weather.wind": \`[(#{widget.weather.wind})]\`,
+    "widget.weather.condSunny": \`[(#{widget.weather.condSunny})]\`,
+    "widget.weather.condPartlyCloudy": \`[(#{widget.weather.condPartlyCloudy})]\`,
+    "widget.weather.condCloudy": \`[(#{widget.weather.condCloudy})]\`,
+    "widget.weather.condOvercast": \`[(#{widget.weather.condOvercast})]\`,
+    "widget.weather.condFog": \`[(#{widget.weather.condFog})]\`,
+    "widget.weather.condDrizzle": \`[(#{widget.weather.condDrizzle})]\`,
+    "widget.weather.condRain": \`[(#{widget.weather.condRain})]\`,
+    "widget.weather.condShowerRain": \`[(#{widget.weather.condShowerRain})]\`,
+    "widget.weather.condSnow": \`[(#{widget.weather.condSnow})]\`,
+    "widget.weather.condThunder": \`[(#{widget.weather.condThunder})]\`,
     "widget.popularPosts.loading": \`[(#{widget.popularPosts.loading})]\`,
     "widget.popularPosts.empty": \`[(#{widget.popularPosts.empty})]\`,
     "widget.popularPosts.noTitle": \`[(#{widget.popularPosts.noTitle})]\`,
@@ -192,8 +214,15 @@ const i18nInlineScript = `<script th:inline="javascript">
 // （暂缓）：曾尝试在输出前用 #strings.replace 将 "</" 替换为 "<\/" 堵 script 闭合，
 // 但表达式字面量中的 "</" 会使 attoparser 在模板解析阶段抛错（全站 500），
 // 且 #strings.replace 参数为 Map 也会类型不匹配。维持审计建议原状。
-const themeSettingScript = `<script type="application/json" id="theme-config" th:inline="javascript">
-       /*[[\${theme.config}]]*/
+// 主题配置只在 head 注入一次：window.__themeConfig 是全站唯一读取入口。
+// 打包脚本经 utils/theme-config.ts 读它，内联脚本直接读 window；
+// 不再额外输出 <script type="application/json"> 让各方各自 JSON.parse。
+const themeSettingScript = `<script th:inline="javascript">
+      window.__themeConfig = /*[[\${theme.config}]]*/ null;
+      // 上下文路径（@{/} 会带部署子路径，根路径时为 "/"）：
+      // 客户端脚本拼 /login、/uc、/console、/logout 这类 Halo 固定路由时必须带上它，
+      // 否则站点部署在子路径（如 https://x/blog）时会跳到域根。
+      window.__etherealCtx = /*[[@{/}]]*/ "/";
     </script>`;
 ---
 
@@ -264,44 +293,24 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
 
     <Fragment set:html={themeSettingScript} />
     <Fragment set:html={i18nInlineScript} />
-    <script is:inline>
-      // @ts-nocheck 本脚本组多处使用 define:vars 注入常量，检查器无法感知（构建期注入）
-      // 全局 i18n 助手（单一来源）：供各页面内联脚本与 Svelte 组件共用，
-      // 避免多处重复实现（历史各脚本自带的 t() 已陆续收敛到此）。
-      (function () {
-        var read = function (key, fallback) {
-          var res = window.i18nResources || {};
-          var value = res[key];
-          return value && value.indexOf("#{") === -1 ? value : fallback;
-        };
-        window.__etherealI18n = read;
-        // 语言标签归一化：zh-tw/zh-hant → zh-TW，zh* → zh-CN，其余 → en
-        window.__etherealLangTag = function (lang) {
-          var l = String(lang || "").toLowerCase();
-          if (l.indexOf("zh-tw") !== -1 || l.indexOf("zh-hant") !== -1) {
-            return "zh-TW";
-          }
-          if (l.indexOf("zh") === 0) return "zh-CN";
-          return "en";
-        };
-        // 写入 language cookie（前台切换 / 默认语言引导共用同一格式）
-        window.__etherealSetLanguage = function (lang) {
-          document.cookie =
-            "language=" + lang + "; path=/; max-age=31536000; samesite=Lax";
-        };
-        // 大数格式化：中文站以「万」为单位（÷10000），英文站以 k 为单位（÷1000）
-        window.__etherealBigNum = function (num, unitKey, unitFallback) {
-          var unit = read(unitKey, unitFallback || "k");
-          var divisor = unit === "k" ? 1000 : 10000;
-          return (num / divisor).toFixed(1).replace(/\.0$/, "") + unit;
-        };
-      })();
-    </script>
+    <!-- 启动脚本外链：全局取词助手 / 腾讯位置服务 JSONP 与 IP 缓存 / 大数格式化
+         （纯客户端逻辑，无 th:inline 插值），源码见 src/scripts/assets/boot.ts，
+         构建为 /assets/boot.js?v=${ASSET_VERSION}。
+         ⚠️ 必须是同步经典脚本，不能用 defer：head 里的默认语言引导（th:inline，紧随其后）
+         与 body 内各 widget 的 is:inline 脚本都在**解析期**读取 window.__t /
+         __etherealLangTag / __etherealSetLanguage / __etherealTencent / __etherealBigNum，
+         defer 会推后到解析结束才执行，这些消费方将拿到 undefined。 -->
+    <script
+      src={`${import.meta.env.BASE_URL.replace(/\/+$/, "")}/assets/boot.js?v=${ASSET_VERSION}`}
+      is:inline
+    ></script>
     <script th:inline="javascript" is:inline>
       // Thymeleaf 运行时注入后台配色配置（Elvis 操作符同时覆盖两种可能的路径）
       var __ecs =
         /*[[${theme.config?.style?.colorScheme?.color_scheme}]]*/ "auto";
-      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme ?: theme.config?.style?.colorScheme?.enable_change_color_scheme}]]*/ true;
+      // 开关只有一个来源：layout.mobileMenu.enable_change_color_scheme
+      // （旧 style.colorScheme.enable_change_color_scheme 已不存在，不再留 Elvis 兜底分支）
+      var __eecs = /*[[${theme.config?.layout?.mobileMenu?.enable_change_color_scheme}]]*/ true;
     </script>
     <script th:inline="javascript" is:inline>
       // 默认语言引导：非「跟随系统」时，首次访问且 SSR 语言与默认不一致 → 写 cookie 并刷新
@@ -495,6 +504,28 @@ const themeSettingScript = `<script type="application/json" id="theme-config" th
         }
       })();
     </script>
+    <!-- 外部图片域预连接：跨域图片要独立走 DNS+TCP+TLS（实测某图床 TLS 达 1.22s），
+         preconnect 让连接与 HTML 解析并行建立，banner（常为 LCP）收益最直接。
+         只对绝对地址生效——相对路径与主题静态资源同源，无需预连接。
+         origin 用「scheme + :// + host」拼，避免依赖 Thymeleaf 未提供的 URL 工具 -->
+    <link
+      rel="preconnect"
+      th:if="${not #strings.isEmpty(theme.config?.style?.bannerStyle?.src)
+        and (#strings.startsWith(theme.config?.style?.bannerStyle?.src, 'http://')
+          or #strings.startsWith(theme.config?.style?.bannerStyle?.src, 'https://'))}"
+      th:with="imgSrc=${theme.config?.style?.bannerStyle?.src}"
+      th:href="${#strings.substringBefore(imgSrc, '://') + '://'
+        + #strings.substringBefore(#strings.substringAfter(imgSrc, '://'), '/')}"
+    />
+    <link
+      rel="preconnect"
+      th:if="${not #strings.isEmpty(theme.config?.sidebar?.profile?.avatar)
+        and (#strings.startsWith(theme.config?.sidebar?.profile?.avatar, 'http://')
+          or #strings.startsWith(theme.config?.sidebar?.profile?.avatar, 'https://'))}"
+      th:with="avatarSrc=${theme.config?.sidebar?.profile?.avatar}"
+      th:href="${#strings.substringBefore(avatarSrc, '://') + '://'
+        + #strings.substringBefore(#strings.substringAfter(avatarSrc, '://'), '/')}"
+    />
     <!-- 仅当启用外部字体时才预连接常用字体 CDN -->
     <link
       rel="preconnect"

@@ -75,7 +75,7 @@ function scrollFunction() {
     backToTopBtn.classList.toggle("hide", scrollY <= bannerHeightPx);
   }
 
-  // 目录门控仅横幅/全屏模式启用（与 components.css 的 toc-revealed 规则同源）：视口在
+  // 目录门控仅横幅/全屏模式启用（与 styles/components/banner.css 的 toc-revealed 规则同源）：视口在
   // 顶部横幅区（≤35vh）隐藏，滚过后加 .toc-revealed 解除；disabled/transparent 恒显，
   // 切回横幅模式由 bannerModeChange 监听立即重算。
   if (toc) {
