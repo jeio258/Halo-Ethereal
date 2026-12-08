@@ -1,0 +1,743 @@
+/*
+   components/banner.css — 壁纸 / 横幅：模式切换、全屏 hero 与 classic、透明壁纸磨砂、署名与媒体层过渡。
+   全部由 html[data-banner-display] 门控，非首页同样命中（全屏壁纸背景），
+   src/scripts/app.ts 全局引入（跨页必需）。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+@layer components {
+  /* banner 媒体容器恒渲染（原 th:if + th:style 内联 top，改 CSS 驱动以支持
+     访客运行期切换壁纸模式）；disabled 整体隐藏、transparent 由固定定位覆写 */
+  #banner-wrapper {
+    top: calc(-1 * var(--banner-height-extend));
+  }
+
+  .enable-banner #banner-wrapper {
+    @apply h-(--banner-height-home);
+  }
+
+  .enable-banner #banner,
+  .enable-banner #banner-mobile {
+    @apply h-(--banner-height-home) translate-y-(--bannerOffset);
+  }
+
+  .enable-banner #top-row {
+    @apply transition-all duration-300;
+    height: calc(var(--banner-height-home) - var(--navbar-height));
+  }
+
+  /* 标题/副标题淡入淡出：时长与 banner 装配件位移统一（--dur-banner 随档位） */
+  #banner-overlay {
+    transition: opacity var(--dur-banner, 700ms) ease;
+  }
+
+  #banner-overlay.banner-text-hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 全屏模式首页：向下滚动指示箭头（点击平滑滚动到内容区）。
+     独立于 #banner-overlay 渲染，故不受 bannerText.enable 影响；
+     仅全屏模式首页显示（html[data-banner-display=fullscreen] + body.is-home 门控，
+     非全屏模式由 html:not([data-banner-display=fullscreen]) 隐藏，原 th:if 移除），
+     非首页由 body:not(.is-home) 隐藏，避免换页后产生不可见热区 */
+  #scroll-down-indicator {
+    position: absolute;
+    z-index: 20;
+    bottom: 5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgb(255 255 255 / 0.85);
+    cursor: pointer;
+    /* opacity/visibility 的过渡供全屏沉浸（hero）滚动隐藏用（.hide 类）；
+       transform 供按下内凹 */
+    transition:
+      color 0.3s ease,
+      opacity 0.35s ease,
+      visibility 0.35s ease,
+      transform 0.1s ease;
+  }
+
+  body:not(.is-home) #scroll-down-indicator {
+    display: none;
+  }
+
+  #scroll-down-indicator:hover {
+    color: rgb(255 255 255 / 1);
+  }
+
+  /* 按下内凹：保留 translateX(-50%) 水平居中，再叠缩放 */
+  #scroll-down-indicator:active {
+    transform: translateX(-50%) scale(0.95);
+  }
+
+  #scroll-down-indicator .scroll-down-icon {
+    font-size: 4.5rem;
+    line-height: 1;
+    animation: scroll-down-bounce 2s ease-in-out infinite;
+    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.3));
+  }
+
+  @media (max-width: 767.98px) {
+    #scroll-down-indicator .scroll-down-icon {
+      font-size: 3.5rem;
+    }
+
+    #scroll-down-indicator {
+      bottom: 4rem;
+    }
+  }
+
+  @keyframes scroll-down-bounce {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(8px);
+    }
+  }
+
+  /* ── 访客壁纸模式切换支持 ──
+     #banner-wrapper 恒渲染，显隐/定位全由 html[data-banner-display] 门控（运行期切换无需
+     重建 DOM）。disabled：横幅整体隐藏；波浪以透明度隐去（支持淡入淡出）。 */
+  html[data-banner-display="disabled"] #banner-wrapper,
+  html[data-banner-display="disabled"] #banner-credit,
+  html[data-banner-display="disabled"] #scroll-down-indicator,
+  body.wave-disabled #wave-container {
+    display: none !important;
+  }
+
+  /* 无横幅（纯色 / 全屏透明）与 hero：波浪以透明度隐去 —— 模式切换时淡入淡出。
+     display:none 是无过渡的，切换时会「闪现 / 瞬跳」；容器带 opacity 即整棵子树
+     （三层波浪 SVG）一起渐变，无需逐个处理。pointer-events 归零避免不可见时拦截 */
+  html[data-banner-display="disabled"] #wave-container,
+  html[data-banner-display="transparent"] #wave-container,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    #wave-container {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 首页 Banner 标题/副标题字号：模板把后台配置值写到 CSS 变量，这里消费；
+     移动端收窄由下方媒体查询在首帧生效（JS 收窄会先渲染桌面字号再闪变）。
+     ⚠️ 勿把 font-size 写回模板内联：内联会盖过媒体查询、闪变复现 */
+  #banner-title {
+    font-size: var(--banner-title-size, 3.5rem);
+  }
+
+  #banner-subtitle {
+    font-size: var(--banner-subtitle-size, 1.5rem);
+  }
+
+  #banner-cursor {
+    height: var(--banner-subtitle-size, 1.5rem);
+  }
+
+  @media (max-width: 767.98px) {
+    #banner-title {
+      font-size: clamp(1.8rem, 9.8vw, 3.5rem);
+    }
+
+    #banner-subtitle {
+      font-size: 1.25rem;
+    }
+
+    #banner-cursor {
+      height: 1.25rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    #banner-subtitle {
+      font-size: 1.125rem;
+    }
+
+    #banner-cursor {
+      height: 1.125rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    #banner-subtitle {
+      font-size: 1rem;
+    }
+
+    #banner-cursor {
+      height: 1rem;
+    }
+  }
+
+  /* 首页壁纸标题访客关闭：opacity 过渡渐隐（替代原 display:none，支持平滑过渡） */
+  body.banner-title-disabled #banner-overlay {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+
+  /* 首页 Banner 链接行（bannerText.links）：#banner-overlay 整体是 pointer-events:none，
+     本行单独恢复可点击。三种「隐藏态」（访客关闭标题 / 非首页淡出 / hero 滚动淡到半透明
+     以下）必须一并禁用——overlay 隐藏只改 opacity，元素仍占位，否则会出现"看不见却可点"
+     的热区（hero 淡化态由 fullscreen-hero.js 按透明度阈值切换 hero-title-faded 类） */
+  #banner-links {
+    pointer-events: auto;
+  }
+
+  body.banner-title-disabled #banner-links,
+  #banner-overlay.banner-text-hidden #banner-links,
+  #banner-overlay.hero-title-faded #banner-links {
+    pointer-events: none;
+  }
+
+  /* 条目全部被过滤（都缺 url 或既无图标又无名称）时容器不占位，避免残留 mt-5 间距 */
+  #banner-links:empty {
+    display: none;
+  }
+
+  /* 链接按钮：半透明白底 + 毛玻璃圆钮；填名称时由 .banner-link-text 改为「图标 + 名称」
+     胶囊。极轻 box-shadow 兜底浅色壁纸下的轮廓；悬浮上浮复用 .social-btn-lift。 */
+  .banner-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    font-size: 1.25rem;
+    color: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease,
+      transform 0.2s ease;
+  }
+
+  .banner-link:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.26);
+  }
+
+  .banner-link:active {
+    transform: scale(0.95);
+  }
+
+  /* 内联 SVG（iconify）跟随按钮文字色：SVG 未声明 fill 时默认黑色，必须显式指定；
+     尺寸固定 1.25rem（20px，同 .banner-link 的字号）——不能写 1em：1em 会跟随
+     .banner-link-text 的 0.9rem 字号缩小，导致「图标 + 名称」胶囊的图标比纯图标
+     按钮小一圈（后台不开放图标尺寸设置） */
+  .banner-link svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: currentColor;
+  }
+
+  /* 带名称时的胶囊形态（图标 + 文字）：名称填了即显示 */
+  .banner-link-text {
+    width: auto;
+    padding: 0 1rem;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  /* 壁纸标题开关重新开启时的入场动画（fade-in-up，与首载一致） */
+  .banner-title-enter #banner-title,
+  .banner-title-enter #banner-subtitle-wrapper,
+  .banner-title-enter #banner-links {
+    animation-name: fade-in-up;
+    animation-duration: var(--dur-entry, 300ms);
+    animation-timing-function: ease;
+    animation-fill-mode: forwards;
+  }
+  .banner-title-enter #banner-title {
+    animation-delay: min(50ms, var(--dur-entry-max, 400ms));
+  }
+  .banner-title-enter #banner-subtitle-wrapper {
+    animation-delay: min(130ms, var(--dur-entry-max, 400ms));
+  }
+  .banner-title-enter #banner-links {
+    animation-delay: min(210ms, var(--dur-entry-max, 400ms));
+  }
+
+  /* 向下滚动箭头仅全屏模式显示（原 th:if fullscreen，改 CSS 门控） */
+  html:not([data-banner-display="fullscreen"]) #scroll-down-indicator {
+    display: none;
+  }
+
+  /* 目录仅在横幅/全屏模式隐藏（CSS 门控）：html:not(.toc-revealed) 表示视口仍在顶部
+     横幅区（首帧默认隐藏防 FOUC），滚动超过横幅高度后由 scroll-manager 解除；
+     disabled/transparent 模式无门控、目录恒显。 */
+  html[data-banner-display="banner"]:not(.toc-revealed) #toc-wrapper,
+  html[data-banner-display="fullscreen"]:not(.toc-revealed) #toc-wrapper {
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  /* 壁纸模式切换过渡：panel top / grid translate 复用 --dur-banner，由
+     applyBannerDisplay 临时加 html.banner-mode-transitioning 启用。min-height 不
+     参与（只影响留白与滚动范围，瞬时到位无可见位移）；top 与 translate 必须同窗
+     同速——全屏首页的延伸量由两者一减一补，错速会出现「内容先移后归位」摆动。
+     移动端由下方「瞬时化」的 transition: none 覆盖 */
+  html.banner-mode-transitioning #main-panel-wrapper {
+    transition: top var(--dur-banner, 700ms)
+      var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1));
+  }
+
+  html.banner-mode-transitioning #main-grid {
+    transition: translate var(--dur-banner, 700ms)
+      var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1));
+  }
+
+  /* 壁纸容器与媒体元素只过渡 height + opacity（横幅 65vh ↔ 全屏 100vh 的高度、
+     全屏 ↔ 透明的透明度）；不列 top / translate——两者的视觉位置靠
+     「top:-extend + translate:+extend」相消拼出，各走各的过渡会帧间错位
+     （壁纸上下摆动）。移动端由「瞬时化」覆盖 */
+  html.banner-mode-transitioning #banner-wrapper {
+    transition:
+      height var(--dur-banner, 700ms)
+        var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)),
+      opacity var(--dur-banner, 700ms)
+        var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)) !important;
+  }
+
+  html.banner-mode-transitioning #banner,
+  html.banner-mode-transitioning #banner-mobile {
+    transition: height var(--dur-banner, 700ms)
+      var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)) !important;
+  }
+
+  /* 切换窗口内把「位移中的大块内容」提升为合成层：旧 WebView 不会自动层提升，
+     top/translate 变化即每帧重绘整块内容，是切换卡顿的主因；窗口结束随类移除
+     （避免长期内存占用与包含块副作用）。含移动端：瞬时跳变同样走重新布局+合成。
+     ⚠️ 不层化 #main-panel-wrapper（其内 fixed 后代会被 transform 改变定位基准），
+     这些容器内新增 fixed 元素需移出。 */
+  html.banner-mode-transitioning #main-grid,
+  html.banner-mode-transitioning #home-moments-wrap,
+  html.banner-mode-transitioning #sidebar-sticky,
+  html.banner-mode-transitioning #right-sidebar-sticky {
+    will-change: transform, translate;
+    transform: translateZ(0);
+  }
+
+  /* wave 自身的 transform 是定位声明（translateY 系列基值 / is-home 变体），
+     不能写 translateZ 覆盖，只做 will-change 提示 */
+  html.banner-mode-transitioning #wave-container {
+    will-change: transform;
+  }
+
+  /* ── 移动端瞬时化（<768px）──
+     关键机制是 transition: none 而非「时长归零」：有过渡声明的元素在属性变化时
+     仍走「过渡准备」路径（快照 + 调度），旧内核上每次切换约 50~100ms 长帧。
+     ⚠️ 窗口内新增带过渡的元素需同步加入下方清单（移动端唯一的过渡剔除机制）。
+     桌面端动画完整保留；换页（home-switch）/hero 斜坡等窗口外动画不受影响 */
+  @media (max-width: 767.98px) {
+    html.banner-mode-transitioning #main-panel-wrapper,
+    html.banner-mode-transitioning #main-grid,
+    html.banner-mode-transitioning #banner-wrapper,
+    html.banner-mode-transitioning #banner,
+    html.banner-mode-transitioning #banner-mobile,
+    html.banner-mode-transitioning #banner img,
+    html.banner-mode-transitioning #banner-mobile img,
+    html.banner-mode-transitioning #banner video,
+    html.banner-mode-transitioning #banner-mobile video,
+    html.banner-mode-transitioning #wave-container,
+    html.banner-mode-transitioning #sidebar-sticky,
+    html.banner-mode-transitioning #right-sidebar-sticky,
+    html.banner-mode-transitioning #home-moments-wrap,
+    html.banner-mode-transitioning #top-row {
+      transition: none !important;
+    }
+  }
+
+  /* 媒体层（img / video）切换窗口内的过渡 —— 桌面专属（≥768px）：transform
+     （缩放 1.05~1.06）与 filter（0 ↔ 10px 模糊）必须同窗——blur 先到而 scale
+     未跟上时，起手几帧会采样到容器外、四边露暗边（放大正是为采样留边距）。
+     移动端由「瞬时化」none 剔除（弱内核逐帧重算模糊必掉帧），断点需同步 */
+  @media (min-width: 768px) {
+    html.banner-mode-transitioning #banner img,
+    html.banner-mode-transitioning #banner-mobile img,
+    html.banner-mode-transitioning #banner video,
+    html.banner-mode-transitioning #banner-mobile video {
+      transition:
+        transform var(--dur-banner, 700ms)
+          var(
+            --default-transition-timing-function,
+            cubic-bezier(0.4, 0, 0.2, 1)
+          ),
+        filter var(--dur-banner, 700ms)
+          var(
+            --default-transition-timing-function,
+            cubic-bezier(0.4, 0, 0.2, 1)
+          ) !important;
+    }
+  }
+
+  /* ── 全屏模式 · 沉浸（hero）布局（data-fullscreen-layout == 'hero'）──
+     hero 在 classic 行为之上覆盖：壁纸容器钉视口、模糊由 fullscreen-hero 脚本按
+     滚动写 --hero-wallpaper-blur（非首页恒为最大值）、首页标题逐帧淡出、非首页
+     无标题与波浪、卡片磨砂复用「全屏透明」规则。模糊必须配合放大：纯 blur 会让
+     四边采样到容器底色形成暗边（scale 1.05 把采样区锁在图片内部）。 */
+
+  /* ① 钉住视口：#banner-wrapper 的 DOM class 含 Tailwind .absolute，且
+     .enable-banner 给了 height 与 translate 延伸量，需整组覆盖 */
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    #banner-wrapper {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 100vh !important;
+    height: 100lvh !important;
+    z-index: 0 !important;
+    /* 必须写显式 0 长度而不是 none：translate 的 none 与长度不可插值
+       （CSS Transforms 2），模式切换时会让壁纸整体瞬移（同 #main-grid 的
+       「显式 0 长度基值」注释所述） */
+    translate: 0 0 !important;
+  }
+
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"] #banner,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    #banner-mobile {
+    height: 100% !important;
+    /* 同上：banner 模式下这里是 translate: 0 var(--bannerOffset)（默认 15vh），
+       写 none 会让切换瞬间跳过 15vh */
+    translate: 0 0 !important;
+  }
+
+  /* ② 壁纸模糊：首页首帧保持清晰（--hero-wallpaper-blur 未写时 fallback 0，
+     由脚本随滚动抬升）；非首页 fallback 到最大值，避免壁纸出现后要等脚本
+     执行才变模糊 */
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    #banner
+    img,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    #banner-mobile
+    img,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    #banner
+    video,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    #banner-mobile
+    video {
+    filter: blur(var(--hero-wallpaper-blur, 0px));
+    transform: scale(1.05);
+  }
+
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body:not(.is-home)
+    #banner
+    img,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body:not(.is-home)
+    #banner-mobile
+    img,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body:not(.is-home)
+    #banner
+    video,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body:not(.is-home)
+    #banner-mobile
+    video {
+    filter: blur(var(--hero-wallpaper-blur, var(--wallpaper-blur-max, 10px)));
+  }
+
+  /* 全屏经典布局（classic）的媒体层同样带轻放大：与 hero / 透明观感一致，也让
+     「横幅 ↔ 全屏」切换两侧存在可插值的 transform（1 → 1 没有推拉）；放大由
+     #banner-wrapper 的 overflow-hidden 裁切。 */
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="classic"]
+    #banner
+    img,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="classic"]
+    #banner-mobile
+    img,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="classic"]
+    #banner
+    video,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="classic"]
+    #banner-mobile
+    video {
+    transform: scale(1.05);
+  }
+
+  /* ③ 首页标题：透明度由脚本逐帧写内联 opacity，本规则只在脚本未运行的首帧
+     兜底（恒回退 1）；transition: none 避免与逐帧写入打架。
+     :not(.banner-text-hidden) 是换页隐藏守卫——非首页 → 首页期间该类保持隐藏，
+     摘类见 app.ts 的 revealBannerTitleOnSwitchEnd */
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.is-home
+    #banner-overlay:not(.banner-text-hidden) {
+    opacity: var(--hero-title-opacity, 1);
+    transition: none !important;
+  }
+
+  /* 换页落位后的标题淡入窗口（app.ts 挂 html.hero-title-revealing、500ms 后摘）：
+     hero 平时禁了 overlay 的 opacity 过渡（见上，防滚动逐帧写入拖尾），仅这一次
+     放开，让标题随内容落位淡入。
+     ⚠️ 必须留在 hero ③ 之后：两条 specificity 相同、同带 !important，靠书写顺序
+     取胜，移到前面会让淡入静默退化为瞬现 */
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"].hero-title-revealing
+    body.is-home
+    #banner-overlay {
+    transition: opacity var(--dur-entry, 300ms) ease !important;
+  }
+
+  /* hero 非首页：标题恒隐藏（首页 → 非首页时随 #banner-overlay 的 700ms 过渡淡出）。
+     不能只靠 banner-text-hidden —— 首页滚动时 banner-responsive 会按 wrapper 位置
+     摘类，容易出现"无类且内联 opacity 已清"的可见间隙 */
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body:not(.is-home)
+    #banner-overlay {
+    opacity: 0;
+  }
+
+  /* ④ 非首页：壁纸是整屏背景，「横幅底边」不存在，内容直接贴导航栏下方 */
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body:not(.is-home)
+    #main-panel-wrapper {
+    top: var(--no-banner-panel-top) !important;
+  }
+
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body:not(.is-home)
+    #main-grid {
+    min-height: calc(100vh - var(--no-banner-panel-top));
+  }
+
+  /* ⑤ hero 下波浪不露脸：壁纸钉住视口后，波浪会孤零零悬在视口底部。
+     隐去方式见上方「无横幅与 hero 波浪以透明度隐去」规则 ——
+     这里不再用 display:none，否则模式切换时波浪会闪现/瞬跳 */
+
+  /* ⑥ 向下滚动箭头的 hero 隐藏态：hero 下壁纸钉住视口，箭头不会像 classic
+     那样随内容滚出视口，改由脚本在首页滚动超过 100px 时加 .hide
+     （过渡见 #scroll-down-indicator 的 transition） */
+  #scroll-down-indicator.hide {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* ⑦ 全屏模式首页：署名胶囊（-top-13）在全屏下底边恒定越出视口底约 8px 被裁，
+     上移 0.75rem 让它完整落在视口内（classic / hero 同规则）。 */
+  html[data-banner-display="fullscreen"] body.is-home #banner-credit {
+    translate: 0 -0.75rem;
+  }
+
+  /* ⑧ 换页 / 模式切换时的模糊过渡：滚动斜坡逐帧直写，换页瞬间 0 ⇄ 最大值的
+     跳变太生硬——由脚本临时挂 .hero-blur-transitioning 开一段过渡窗。时长与
+     缓动必须与卡片下移（html.home-switch #main-panel-wrapper）完全同步，否则
+     会出现「卡片落在还糊着的壁纸上」。
+     :not(.banner-mode-transitioning) 门控：模式切换时两窗同开，无门控会整条
+     夺走媒体层规则的过渡声明（桌面丢 transform 推拉、移动端复活 filter 过渡） */
+  html.hero-blur-transitioning:not(.banner-mode-transitioning) #banner img,
+  html.hero-blur-transitioning:not(.banner-mode-transitioning)
+    #banner-mobile
+    img,
+  html.hero-blur-transitioning:not(.banner-mode-transitioning) #banner video,
+  html.hero-blur-transitioning:not(.banner-mode-transitioning)
+    #banner-mobile
+    video {
+    transition: filter var(--dur-banner, 700ms)
+      var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1));
+  }
+
+  /* ── 全屏透明模式（displayMode == 'transparent'）──
+     布局等同「关闭」（内容区贴顶、无波浪/横幅文字），仅把 #banner-wrapper 媒体层复用为
+     整屏壁纸（fixed 铺满、位于内容下方）；结合「高级材质」使卡片磨砂透明、露出壁纸。 */
+  html[data-banner-display="transparent"] #banner-wrapper {
+    position: fixed !important;
+    inset: 0 !important;
+    height: 100vh !important;
+    height: 100lvh !important;
+    z-index: 0 !important;
+    opacity: var(--transparent-wallpaper-opacity, 0.8) !important;
+    /* 必须显式写 0 长度：透明模式下 .enable-banner 不命中，本项会落到初始值 none，
+       而 none 与长度不可插值 —— 与横幅/全屏经典（translate: 0 extend）互切时
+       这项会瞬时而 top 走过渡，形成小幅错位再归位（「上下轻微摇摆」） */
+    translate: 0 0 !important;
+  }
+
+  html[data-banner-display="transparent"] #banner,
+  html[data-banner-display="transparent"] #banner-mobile {
+    height: 100% !important;
+  }
+
+  /* 壁纸背景不需要横幅文字/署名/媒体播放按钮 */
+  html[data-banner-display="transparent"] #banner-overlay,
+  html[data-banner-display="transparent"] #banner-credit,
+  html[data-banner-display="transparent"] #banner-play-btn,
+  html[data-banner-display="transparent"] #banner-play-btn-mobile {
+    display: none !important;
+  }
+
+  /* 壁纸磨砂：背景图片/视频模糊，形成柔和的背景遮罩；卡片靠半透明背景透出这张
+     模糊壁纸来呈现磨砂感（见下方说明），因此壁纸模糊值即磨砂强度；scale 放大
+     裁掉模糊边缘（外层 overflow-hidden 兜底）。独立于「高级材质」开关。
+     注：不做 brightness 压暗（曾为 0.95）——压暗会让整页背景偏闷、卡片透出的底
+     也变暗；hero 模式的壁纸本就不压暗，此处统一 */
+  html[data-banner-display="transparent"] #banner img,
+  html[data-banner-display="transparent"] #banner-mobile img,
+  html[data-banner-display="transparent"] #banner video,
+  html[data-banner-display="transparent"] #banner-mobile video {
+    filter: blur(var(--transparent-wallpaper-blur, 10px));
+    transform: scale(1.06);
+  }
+
+  /* 卡片磨砂：需同时开启「全屏透明」与「高级材质」。卡片只做半透明背景、不加
+     backdrop-filter——磨砂来自壁纸自身的模糊透出；加了会在换页/入场动画中形成
+     backdrop root、磨砂消失。勿用 .bg-(--card-bg) 通配（会让包装容器变成
+     backdrop root）、勿覆盖 .bg-(--primary)（选中态高亮）。分页页码组见末尾 */
+  html[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .card-base:not(.btn-regular):not(.bg-\(--primary\)),
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .card-base:not(.btn-regular):not(.bg-\(--primary\)),
+  html[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .btn-card:not(.btn-regular):not(.floating-btn .btn-card):not(
+      .pagination-pages .btn-card
+    ):not(.bg-\(--primary\)),
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .btn-card:not(.btn-regular):not(.floating-btn .btn-card):not(
+      .pagination-pages .btn-card
+    ):not(.bg-\(--primary\)),
+  html[data-banner-display="transparent"] body.navbar-blur-enabled .float-panel,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .float-panel,
+  html[data-banner-display="transparent"] body.navbar-blur-enabled .navbar-blur,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .navbar-blur,
+  html[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .floating-btn,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .floating-btn {
+    background-color: rgb(
+      255 255 255 / var(--transparent-card-alpha, 0.6)
+    ) !important;
+  }
+
+  :root.dark[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .card-base:not(.btn-regular):not(.bg-\(--primary\)),
+  :root.dark[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .card-base:not(.btn-regular):not(.bg-\(--primary\)),
+  :root.dark[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .btn-card:not(.btn-regular):not(.floating-btn .btn-card):not(
+      .pagination-pages .btn-card
+    ):not(.bg-\(--primary\)),
+  :root.dark[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .btn-card:not(.btn-regular):not(.floating-btn .btn-card):not(
+      .pagination-pages .btn-card
+    ):not(.bg-\(--primary\)),
+  :root.dark[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .float-panel,
+  :root.dark[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .float-panel,
+  :root.dark[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .navbar-blur,
+  :root.dark[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .navbar-blur,
+  :root.dark[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .floating-btn,
+  :root.dark[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .floating-btn {
+    /* 深灰 #171717 而非纯黑：纯黑在暗色下显得死、脏，深灰更透气 */
+    background-color: rgb(
+      23 23 23 / var(--transparent-card-alpha, 0.6)
+    ) !important;
+  }
+
+  /* 分页页码组：容器自带 bg-(--card-bg) 却不在上面的卡片清单里，磨砂下会残留不
+     透明底，故按一张卡片取同一透明度。组内页码已从 .btn-card 清单排除、此处置
+     透明，否则叠在容器上会更白（0.6 叠 0.6 ≈ 0.84，同 .floating-btn .btn-card） */
+  html[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .pagination-pages,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .pagination-pages {
+    background-color: rgb(
+      255 255 255 / var(--transparent-card-alpha, 0.6)
+    ) !important;
+  }
+
+  :root.dark[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .pagination-pages,
+  :root.dark[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .pagination-pages {
+    background-color: rgb(
+      23 23 23 / var(--transparent-card-alpha, 0.6)
+    ) !important;
+  }
+
+  html[data-banner-display="transparent"]
+    body.navbar-blur-enabled
+    .pagination-pages
+    .btn-card,
+  html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
+    body.navbar-blur-enabled
+    .pagination-pages
+    .btn-card {
+    background-color: transparent !important;
+  }
+
+  /* 全屏模式（经典 / 沉浸）：署名胶囊隐藏——内容区直接压在壁纸上，胶囊失去
+     「压在横幅下沿」的定位语境（会悬浮在页面中部、与波浪/内容重叠）。
+     用 display:none 而非服务端条件渲染：布局属性在访客切换模式时运行时变更。
+     必须 !important：胶囊自带 .flex（utilities 层）会打败未加 important 的声明 */
+  html[data-banner-display="fullscreen"] #banner-credit {
+    display: none !important;
+  }
+
+  /* 按钮磨砂放在会淡入淡出的外层 .floating-btn 上：元素自身 opacity<1 不影响
+     自己的 backdrop-filter（backdrop root 只作用于后代），淡入淡出磨砂不闪失；
+     内层 .btn-card 透明以露出磨砂面。透明模式的配色覆写见上方「卡片磨砂」 */
+  body.navbar-blur-enabled .floating-btn {
+    background-color: rgb(255 255 255 / 0.62);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  :root.dark body.navbar-blur-enabled .floating-btn {
+    background-color: rgb(0 0 0 / 0.65);
+  }
+
+  body.navbar-blur-enabled .floating-btn .btn-card {
+    background-color: transparent !important;
+  }
+
+  /* 目录弹窗卡片随「高级材质」磨砂；淡入淡出在卡片自身 opacity 上、不形成
+     backdrop root。全屏透明下由上方 .card-base 规则覆盖 */
+  body.navbar-blur-enabled .toc-popup-card {
+    background-color: rgb(255 255 255 / 0.62) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+  }
+
+  :root.dark body.navbar-blur-enabled .toc-popup-card {
+    background-color: rgb(0 0 0 / 0.65) !important;
+  }
+}

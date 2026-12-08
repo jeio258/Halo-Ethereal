@@ -1,0 +1,60 @@
+/*
+   components/post.css — 文章页专属：文章摘要盒 + 打字机光标。
+   src/pages/post.astro 引入。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+@layer components {
+  /* 文章摘要 */
+  .summary-box {
+    @apply relative mb-5 overflow-hidden rounded-xl;
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--primary) 5%, var(--card-bg)),
+      var(--card-bg)
+    );
+    border: 1px solid color-mix(in oklab, var(--primary) 15%, transparent);
+  }
+
+  .summary-header {
+    @apply flex items-center gap-2 px-5 pt-4 pb-1 text-sm font-semibold;
+    color: var(--primary);
+  }
+
+  .summary-icon {
+    @apply text-lg;
+  }
+
+  .summary-content {
+    @apply px-5 pb-4 pt-4 text-sm leading-relaxed;
+    color: var(--deep-text);
+  }
+
+  .summary-header + .summary-content {
+    @apply pt-1;
+  }
+
+  :root.dark .summary-content {
+    color: rgba(255, 255, 255, 0.75);
+  }
+
+  /* 打字机光标 */
+  .summary-caret {
+    @apply font-bold;
+    color: var(--primary);
+    animation: caret-blink 0.8s step-end infinite;
+  }
+
+  @keyframes caret-blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+  }
+}

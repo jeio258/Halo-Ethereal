@@ -1,0 +1,44 @@
+/*
+   components/toc.css — 目录条目样式（三栏高亮条、hover 位移、活动标题色）。
+   目录条目由 app.ts 生成，目录壳在 MainGridLayout 恒渲染，
+   src/scripts/app.ts 全局引入（跨页必需）。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+/* TOC 目录项样式 - 仅三栏布局生效 */
+.layout-three-column [data-toc-entry] {
+  padding-left: 0.75rem !important;
+  padding-right: 0.75rem !important;
+}
+
+/* TOC 目录项活动标题颜色 - 二栏/三栏一致 */
+.layout-two-column [data-toc-entry].visible .toc-title {
+  color: var(--primary) !important;
+}
+
+/* 三栏布局高亮条（[data-toc-indicator]）与目录条目同宽（条目左右各内缩 0.75rem，
+   避免虚线框占满整个小组件宽度而比标题高亮更宽） */
+.layout-three-column [data-toc-indicator] {
+  left: 0.75rem !important;
+  right: 0.75rem !important;
+}
+
+.layout-three-column [data-toc-entry].visible .toc-title {
+  color: var(--primary) !important;
+}
+
+/* TOC 目录项 hover 动效 - 文字变主题色 */
+[data-toc-entry]:hover .toc-title {
+  color: var(--primary);
+  transition: color var(--toc-transition-duration) ease;
+}
+
+/* 三栏 TOC hover 左内边距增加（覆盖 px-2 被 !important 重写的 padding） */
+.layout-three-column [data-toc-entry]:hover {
+  padding-left: 1.25rem !important;
+}
+
+/* 三栏布局下友情链接一行2个 - 通过 th:classappend 在 friends.astro 中控制 */

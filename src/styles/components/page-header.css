@@ -1,0 +1,194 @@
+/*
+   components/page-header.css — 页头组件：modern 页头、头部卡、大图标水印、统计方片、描边动作钮与已筛选清除钮。
+   src/components/control/PageHeader.astro 引入。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+/* ==========================================================================
+   新版页头（modern）：eyebrow + 标题去竖条 + meta 行 + 大图标水印（PageHeader.astro
+   输出，自带内边距、页面头部卡不再包 px/py）。
+   - 渐变由 .page-head-card 承担（铺满「页头 + 分组池」整卡）——写在页头区上会在
+     交界处出现可见的背景色带。
+   - 刻意不设 position:relative：水印定位祖先要穿透到 .page-head-card；不裁剪，
+     水印可跨页头/池接缝、越出部分由 card-base 的 overflow:hidden 兜底。
+   ========================================================================== */
+.page-head-modern {
+  padding: 1.5rem 1.5rem 1.25rem;
+}
+/* 标题竖线：悬于标题左侧空白处、不占布局、垂直居中。距标题距离随卡片内距（移动 12px /
+   桌面 18px），高度随标题字号（移动 17px / 桌面 20px）；h1 的 ::before 不受 th:text 影响。 */
+.page-head-modern h1 {
+  position: relative;
+}
+.page-head-modern h1::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--primary);
+}
+@media (min-width: 768px) {
+  .page-head-modern h1::before {
+    left: -18px;
+    height: 20px;
+  }
+}
+
+/* 头部卡（页头 + 分组池同卡）：氛围渐变铺在卡片级，页头与池无缝衔接；
+   position:relative 为 .ph-watermark 提供「卡右下角」的定位上下文
+   （⚠️ 勿删——缺失时水印会穿透到更外层祖先定位） */
+.page-head-card {
+  position: relative;
+  background-image: linear-gradient(
+    118deg,
+    color-mix(in oklab, var(--primary) 7%, transparent),
+    transparent 58%
+  );
+}
+@media (min-width: 768px) {
+  .page-head-modern {
+    padding-left: 2.25rem;
+    padding-right: 2.25rem;
+  }
+}
+/* 大图标水印：锚定「头部卡右下角」——定位上下文来自 .page-head-card 的
+   relative（页头区 .page-head-modern 刻意无定位，见上） */
+.ph-watermark {
+  position: absolute;
+  right: -0.5rem;
+  bottom: -1.6rem;
+  /* 尺寸随字号（iconify 图标遮罩为 1em 见方），line-height 1 防撑高 */
+  font-size: 8rem;
+  line-height: 1;
+  color: color-mix(in oklab, var(--primary) 9%, transparent);
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   页头组件（全站统一形态）：
+   - .stat：统计方片（数字 + 词条），页头右侧与动作钮同排、贴底对齐
+   - .act-outline：描边胶囊动作钮（随机访问 / RSS 等），比 btn-regular 轻一档
+   色彩语言与池（.seg）/ 徽章一致：primary 淡色 + 描边，深色模式自动适配
+   ========================================================================== */
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 12px;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--primary) 6%, transparent);
+  border: 1px solid color-mix(in oklab, var(--primary) 13%, transparent);
+}
+.stat b {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--primary);
+}
+.stat span {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: rgba(0, 0, 0, 0.5);
+}
+:root.dark .stat span {
+  color: rgba(255, 255, 255, 0.5);
+}
+/* 心愿墙「在一起 N 天」纪念日片里的爱心：固定红色（.stat span 的灰色词条色
+   特异性更高，用双类选择器盖回；仅该图标受影响，其它统计片不变） */
+.stat .wish-days-icon {
+  color: #ef4444;
+}
+
+.act-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--primary) 22%, transparent);
+  background: transparent;
+  color: var(--btn-content);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    scale 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.act-outline:hover {
+  background: color-mix(in oklab, var(--primary) 9%, transparent);
+  border-color: color-mix(in oklab, var(--primary) 36%, transparent);
+}
+.act-outline:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 「已筛选」清除钮：排在统计片左侧、同排贴底对齐。外形沿用统计方片语言（38px 高 /
+   12px 圆角），但取主题色淡底 + 描边 + 圆底 ✕——比统计片重一档，一眼是「可点的筛选状态」。 */
+.ph-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 11px 0 13px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--primary) 13%, transparent);
+  border: 1px solid color-mix(in oklab, var(--primary) 32%, transparent);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    scale 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ph-filter-chip:hover {
+  background: color-mix(in oklab, var(--primary) 19%, transparent);
+  border-color: color-mix(in oklab, var(--primary) 48%, transparent);
+}
+.ph-filter-chip:active {
+  scale: 0.96;
+}
+.ph-filter-chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+/* 圆底 ✕：静止态用 --deep-text（浅色模式近黑 / 深色模式近白，自带一点主题色调），
+   比 --btn-content 再深一档，在淡主题色圆底上清晰可辨；hover 时反相成实心主题色
+   （明确「点它清除」） */
+.ph-filter-chip .ph-filter-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin-left: 1px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 22%, transparent);
+  color: var(--deep-text);
+  font-size: 0.8rem;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+.ph-filter-chip:hover .ph-filter-clear {
+  background: var(--primary);
+  color: var(--card-bg);
+}

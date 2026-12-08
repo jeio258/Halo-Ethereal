@@ -1,0 +1,61 @@
+/*
+   components/surfaces.css — 卡片悬浮语言与卡片边框 / 阴影开关，以及 PhotoSwipe 过渡期的缩略图复位。
+   跨页生效（样式开关），src/scripts/app.ts 全局引入。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+/* PhotoSwipe 打开/关闭动画期间：缩略图复位（清除 hover 放大的 transform 与过渡），
+   保证 zoom 过渡采样到真实的缩略图矩形（由 content-photoswipe.ts 切换 body 类）。
+   !important 用于覆盖模板上的 Tailwind hover 放大工具类（位于 utilities 层） */
+body.pswp-transition .moment-media img,
+body.pswp-transition .custom-md img,
+body.pswp-transition #post-cover img,
+body.pswp-transition #photo-detail-image {
+  transform: none !important;
+  transition: none !important;
+}
+
+/* 悬浮卡片过渡统一走 --card-hover-duration（上浮 / 阴影 / 底色，见 AGENTS「卡片悬浮语言」）。
+   本段在 @layer components 之外：只有非分层规则才能压过 .card-base / .btn-card
+   与 transition 工具类给的 150ms，挪进层内会失效；状态弹窗选项自己按属性设时长
+   （按压 scale 0.15s），排除在统一规则外 */
+.card-hover-lift:not(.status-option) {
+  transition-duration: var(--card-hover-duration, 300ms);
+}
+
+/* 卡片悬浮上移 + 主题色阴影（受样式开关控制）。
+   移动端（<768px）卡片连排不分块，屏蔽悬浮上移；md+ 保留 */
+@media (min-width: 768px) {
+  body.card-hover-lift-enabled .card-hover-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 4px 20px color-mix(in oklab, var(--primary) 20%, transparent);
+  }
+}
+
+/* ── 卡片边框和阴影（样式开关，默认关闭 → 访客可在显示设置覆盖）──
+   给 .card-base / .btn-card 补细边框 + 浅阴影（分页页码组整体算一张卡片）；
+   .btn-card-outline / .no-card-border / 浮层弹窗 / .is-pinned 等有专属描边语言的
+   条目排除（见下方选择器）。
+   ⚠️ 排除项用 :where(:not(...)) 归零特异性，保证悬停的 .card-hover-lift:hover
+   主题色阴影能压过本规则 */
+body.card-border-enabled
+  .card-base:where(:not(.btn-card-outline)):where(:not(.toc-popup-card)):where(
+    :not(.welcome-card)
+  ):where(:not(.is-pinned)),
+body.card-border-enabled
+  .btn-card:where(:not(.btn-card-outline)):where(:not(.no-card-border)),
+body.card-border-enabled .pagination-pages {
+  border: 1px solid var(--line-divider);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+/* 分页页码组容器内部的页码按钮：反覆盖排除（边框只加在容器上、整组为一张
+   卡片，避免每个数字各自描边）。特异性 (0,3,1) 压过上方 .btn-card 命中
+   (0,2,1)；页码按钮不带 card-hover-lift，不受悬浮阴影规则干扰 */
+body.card-border-enabled .pagination-pages .btn-card {
+  border: none;
+  box-shadow: none;
+}

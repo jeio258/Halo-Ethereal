@@ -2,14 +2,14 @@
   --hue: 250;
   --radius-large: 1rem;
   --content-delay: 150ms;
-  /* TOC 目录高亮/悬浮过渡时长（TOC.astro 的 duration-() 与 components.css 共用） */
+  /* TOC 目录高亮/悬浮过渡时长（TOC.astro 的 duration-() 与 styles/components/toc.css 共用） */
   --toc-transition-duration: 150ms;
   /* 卡片悬浮过渡（上浮 / 阴影 / 底色）统一时长，见 AGENTS「卡片悬浮语言」 */
   --card-hover-duration: 300ms;
   /* 两栏布局总宽（宽屏）= 内容列 64rem(1024px) + md:px-4(2) + 侧栏(17.5) + gap(1) = 84.5rem；
      三栏共用同一内容列宽 ⇒ 总宽 103rem。
      ⚠️ 必须与 constants.ts 的 PAGE_WIDTH 一致（它会内联到 <html>、压过本声明），
-     改宽度时同步 components.css 的 .layout-three-column 与顶部 TOC 隐藏断点。 */
+     改宽度时同步 styles/components/layout.css 的 .layout-three-column 与顶部 TOC 隐藏断点。 */
   --page-width: 84.5rem;
   --banner-height: 35vh;
   --banner-height-home: 65vh;
@@ -118,7 +118,7 @@
   --md-details-radius: var(--md-img-radius);
   --md-details-border: color-mix(in oklab, var(--primary) 15%, transparent);
 
-  /* 圆角三角指示器（components.css .round-triangle 与 markdown.css details
+  /* 圆角三角指示器（styles/components/base.css .round-triangle 与 markdown.css details
      summary 共用同一形状）：SVG 描边圆角，mask 上主题色 */
   --triangle-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black' stroke='black' stroke-width='3' stroke-linejoin='round'%3E%3Cpath d='M4.5 3.5 11.5 8 4.5 12.5z'/%3E%3C/svg%3E");
 

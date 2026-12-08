@@ -432,7 +432,7 @@ html[data-banner-display="fullscreen"][data-fullscreen-layout="hero"]
 }
 
 /* 圆角三角：SVG 描边 linejoin round 打磨棱角，mask 上主题色（mask 值与
-   components.css 的 .round-triangle 同源，见 variables.css --triangle-mask）；
+   styles/components/base.css 的 .round-triangle 同源，见 variables.css --triangle-mask）；
    展开时旋转 90° */
 .custom-md summary::before {
   content: "";

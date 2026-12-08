@@ -1,0 +1,212 @@
+/*
+   components/base.css — 组件基类：圆角三角、卡片基类、悬浮面板、按钮族、文字层级、图标盒与换页门控。
+   src/scripts/app.ts 全局引入（跨页必需）。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+@layer components {
+  /* 圆角三角指示器（当前使用方：友链页折叠面板，.is-expanded 旋转 ▶ → ▼；
+     形状与正文 details 的 summary 三角同源，mask 值见 variables.css
+     --triangle-mask）。本文件经过 Tailwind 管线，-webkit- 前缀自动补齐 */
+  .round-triangle {
+    flex: none;
+    width: 0.7em;
+    height: 0.7em;
+    background: var(--primary);
+    mask-image: var(--triangle-mask);
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+    transition: transform 0.15s ease;
+  }
+
+  .card-base {
+    @apply overflow-hidden rounded-(--radius-large) bg-(--card-bg) transition;
+  }
+
+  .expand-animation {
+    @apply relative z-0 before:absolute before:inset-0 before:-z-10 before:scale-[0.85] before:rounded-[inherit] before:transition before:ease-out hover:before:scale-100 hover:before:bg-(--btn-plain-bg-hover) active:bg-transparent active:before:bg-(--btn-plain-bg-active);
+  }
+
+  .link {
+    @apply relative z-0 -m-1 rounded-md p-1 transition before:absolute before:inset-0 before:-z-10 before:scale-[0.85] before:rounded-[inherit] before:transition before:ease-out hover:before:scale-100 hover:before:bg-(--btn-plain-bg-hover) active:bg-transparent active:before:bg-(--btn-plain-bg-active);
+  }
+
+  .link-lg {
+    @apply relative z-0 -m-1.5 rounded-md p-1.5 transition before:absolute before:inset-0 before:-z-10 before:scale-[0.85] before:rounded-[inherit] before:transition before:ease-out hover:before:scale-100 hover:before:bg-(--btn-plain-bg-hover) active:bg-transparent active:before:bg-(--btn-plain-bg-active);
+  }
+
+  .float-panel {
+    @apply top-[4.875rem] overflow-hidden rounded-(--radius-large) bg-(--card-bg) shadow-xl transition;
+    will-change: transform, opacity;
+  }
+
+  :root.dark .float-panel {
+    @apply shadow-none;
+  }
+
+  /* navbar_blur 开启：显式 transition 不含 background-color，消除模糊延迟 */
+  body.navbar-blur-enabled .float-panel {
+    transition:
+      transform 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      translate 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 150ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+    background-color: rgb(255 255 255 / 0.62) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+  }
+
+  :root.dark body.navbar-blur-enabled .float-panel {
+    transition:
+      transform 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      translate 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 150ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+    background-color: rgb(0 0 0 / 0.65) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+  }
+
+  .float-panel-closed {
+    @apply pointer-events-none -translate-y-1 opacity-0;
+  }
+
+  .search-panel mark {
+    @apply bg-transparent text-(--primary);
+  }
+
+  .btn-card {
+    @apply flex items-center justify-center bg-(--card-bg) transition hover:bg-(--btn-card-bg-hover) active:bg-(--btn-card-bg-active);
+  }
+
+  .btn-card.disabled {
+    @apply pointer-events-none text-black/10 dark:text-white/10;
+  }
+
+  .btn-card-outline {
+    border: 1px solid color-mix(in oklab, var(--primary) 15%, transparent);
+  }
+
+  .btn-plain {
+    @apply relative flex items-center justify-center bg-transparent text-black/75 transition hover:text-(--primary) dark:text-white/75 dark:hover:text-(--primary);
+  }
+
+  .btn-plain:not(.scale-animation) {
+    @apply hover:bg-(--btn-plain-bg-hover) active:bg-(--btn-plain-bg-active);
+  }
+
+  .scale-animation {
+    @apply relative z-0 before:absolute before:inset-0 before:-z-10 before:scale-[0.85] before:rounded-xl before:transition before:ease-out hover:before:scale-100 hover:before:bg-(--btn-plain-bg-hover) active:bg-transparent active:before:bg-(--btn-plain-bg-active);
+  }
+
+  .btn-plain.scale-animation.current-theme-btn {
+    @apply text-(--primary) before:scale-100 before:bg-(--btn-plain-bg-hover) before:opacity-100;
+  }
+
+  .btn-regular {
+    @apply flex items-center justify-center bg-(--btn-regular-bg) text-(--btn-content) transition hover:bg-(--btn-regular-bg-hover) active:bg-(--btn-regular-bg-active) dark:text-white/75;
+  }
+
+  /* 统一按压反馈（对齐导航菜单按钮）：btn-regular / btn-card 已内置 active 底色，
+     这里只为透明底的动作钮 / 池 / about 按钮补主题色淡底。加 :root 提高特异性
+     以压过更靠后的 hover 规则；缩放沿用自带 active:scale-*（about 页头按钮单独补） */
+  :root .act-outline:active,
+  :root .seg-item:not(.seg-active):not(.active):active,
+  :root .about-btn:active,
+  :root .category-pill:not([data-active]):active {
+    background: color-mix(in oklab, var(--primary) 20%, transparent);
+  }
+  /* 池项按压内凹（缩小）：与页头动作钮（.act-outline 的 active:scale-95）、
+     分类导航栏（.category-pill）同参。排除激活项与心愿墙 .active 项——它们压在
+     .seg-thumb 浮块上，条目缩小会与浮块错位；缩放过渡已在 .seg-item 上声明，
+     缩写在布局外的 scale 属性，不影响 filter-seg.js 量取的 offsetWidth/offsetLeft */
+  :root .seg-item:not(.seg-active):not(.active):active,
+  :root .about-btn:active {
+    scale: 0.95;
+  }
+
+  /* 弹窗内由脚本动态创建的按钮（post-share.ts / post-reward.ts）：操作钮按下
+     内凹（同 ext-btn 家族），关闭钮对齐其它弹窗关闭按钮的 0.9 */
+  .post-modal-btn:active {
+    transform: scale(0.95);
+  }
+
+  .post-modal-close:active {
+    transform: scale(0.9);
+  }
+
+  /* 社交图标按钮（个人简介小组件 / 页脚卡片 / Banner 链接）的悬浮上移 + 轻放大：
+     接入「样式开关 → 卡片悬浮效果」，桌面端（≥768px）生效。:not(:active) 让按下的
+     active 缩放单独生效——两者都落在 transform 上，同时匹配会相乘缩不到位。 */
+  @media (min-width: 768px) {
+    body.card-hover-lift-enabled .social-btn-lift:hover:not(:active) {
+      transform: translateY(-2px) scale(1.05);
+    }
+  }
+
+  .text-90 {
+    @apply text-black/90 dark:text-white/90;
+  }
+
+  .text-75 {
+    @apply text-black/75 dark:text-white/75;
+  }
+
+  .text-50 {
+    @apply text-black/60 dark:text-white/60;
+  }
+
+  /* 原 black/30（≈2:1）不满足 WCAG AA 普通文本对比度要求，提升至 black/50（≈3.2:1）；
+     保持与 text-50(black/60) 的层级差异 */
+  .text-30 {
+    @apply text-black/50 dark:text-white/50;
+  }
+
+  .meta-icon {
+    @apply mr-2 flex h-8 w-8 items-center justify-center rounded-lg bg-(--btn-regular-bg) text-(--btn-content) transition;
+  }
+
+  /* 分区标题前置图标盒（打赏者名单 / 友链分组 / 即将开始 / 推荐·全部项目共用同一套）：
+     纯装饰，使用处带 aria-hidden；背景 = 主色 10% */
+  .title-icon {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg;
+    background: color-mix(in oklab, var(--primary) 10%, transparent);
+  }
+
+  /* 卡片图标盒：内联 SVG（后台自定义图标）按字号 1em 渲染，与 mask 图标/首字母大小一致 */
+  .card-icon svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  .with-divider {
+    @apply before:mx-1.5 before:text-sm before:font-medium before:text-(--meta-divider) before:content-['/'];
+  }
+
+  .toc-hide {
+    @apply pointer-events-none opacity-0;
+  }
+}
+
+/* 弹层滚动锁：锁 html 不锁 body（原因见 utils/scroll-lock.ts）；!important 用于压过
+   自定义滚动条写在 html 上的 overflow-y: var(--os-viewport-overflow-y)。 */
+html.modal-scroll-locked {
+  overflow: hidden !important;
+}
+
+/* 弹窗内横向条目卡（爱发电等）按下内凹：JS 动态构建的节点拿不到 Tailwind 的 active:scale-*，
+   文章弹窗与 /reward 页共用本类；写在 @layer 外，transition 才能压过 utilities 的简写。 */
+.modal-entry-card {
+  transition:
+    scale 0.15s ease,
+    transform var(--card-hover-duration, 300ms) ease,
+    box-shadow var(--card-hover-duration, 300ms) ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.modal-entry-card:active {
+  scale: 0.97;
+}
