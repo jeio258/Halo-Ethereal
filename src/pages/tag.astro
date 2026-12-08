@@ -1,7 +1,8 @@
 ---
-import PostList from "../components/PostList.astro";
+import PostList from "../components/post/PostList.astro";
 import PageHeader from "../components/control/PageHeader.astro";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { absoluteUrlExpr } from "../utils/site-url";
 ---
 
 <MainGridLayout
@@ -12,7 +13,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     <!-- 归档页 canonical（开关见「杂项设置 → SEO 设置」）；og 标签由 Layout.astro 统一输出 -->
     <link
       rel="canonical"
-      th:href="@{${site.url + tag.status.permalink}}"
+      th:href={absoluteUrlExpr("tag.status.permalink")}
       th:if="${theme.config?.misc?.seo?.enable_metadata != false}"
     />
   </Fragment>

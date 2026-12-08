@@ -5,7 +5,13 @@
 // 拷贝 src/scripts/vendor/*.js、compressAssetsInDir() 只压经典脚本、跳过 hashed module
 // 产物。管线全貌与产物约定见 AGENTS.md 6.1。
 import { build, transform } from "esbuild";
-import { readdir, readFile, writeFile, copyFile } from "node:fs/promises";
+import {
+  readdir,
+  readFile,
+  writeFile,
+  copyFile,
+  unlink,
+} from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,6 +35,10 @@ export async function compileAssets(publicDir = DEFAULT_PUBLIC_DIR) {
     console.log("[build-assets] 无编译入口，跳过");
     return [];
   }
+  // 先清掉上一轮的经典脚本产物：public/assets/*.js 全部由本管线生成（编译入口 + vendor 拷贝），
+  // 入口被删除/改名后旧文件不会自动消失，而 `astro` 会把 public 原样拷进 templates/，
+  // 于是已废弃的脚本会跟着主题包发出去（历史故障：删除 user-entry.ts 后 user-entry.js 仍在 zip 里）。
+  await cleanGeneratedScripts(outDir);
   await build({
     entryPoints: entries.map((f) => join(srcDir, f)),
     outdir: outDir,
@@ -44,6 +54,18 @@ export async function compileAssets(publicDir = DEFAULT_PUBLIC_DIR) {
     `[build-assets] 编译 ${entries.length} 个入口 → public/assets/（${out.join(", ")}）`,
   );
   return out;
+}
+
+/**
+ * 删除 public/assets/ 根目录下所有 .js（经典脚本产物），保证产物集合与当前入口一一对应。
+ * 只删根目录的 .js：图片等子目录资源与 vendor 由后续步骤重新拷贝。
+ * @param {string} outDir
+ */
+async function cleanGeneratedScripts(outDir) {
+  const stale = (await readdir(outDir)).filter((f) => f.endsWith(".js"));
+  for (const name of stale) {
+    await unlink(join(outDir, name));
+  }
 }
 
 /**

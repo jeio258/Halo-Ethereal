@@ -1,0 +1,193 @@
+---
+/**
+ * 窗口式分页（页码窗口 + 省略号 + 上下页）——全站唯一实现。
+ *
+ * 起初只有设备页 / 照片页共用；后来首页 / 归档等「Halo 分页对象」列表、
+ * 技能 / 时间轴等「主题配置数据」列表各自又写了一份同款标记，同一套页码窗口
+ * 算法在四处维护。现在统一到这里：调用方只回答「第 N 页 URL 怎么拼」与
+ * 「当前页 / 总页数从哪来」，标记与窗口算法只有一份。
+ *
+ * 三类调用方（差异全部外提为参数）：
+ *   · Halo 分页对象（posts / archives / moments / bangumis）：只给 prevUrl / nextUrl，
+ *     页码 URL 要先推导 basePath + queryString → 见 control/Pagination.astro 适配层。
+ *   · 主题配置数据列表（skills / timeline）：?page=N 且保留筛选参数，
+ *     变量由 utils/paged-list.ts 的 th:with 提供。
+ *   · 插件列表（photos / equipments）：页码 URL 走各自 finder，需额外绑定 pageSize。
+ *
+ * 约定：所有 *Expr 参数都传**裸 Thymeleaf 表达式**（不含 ${}），组件负责包成
+ * @{${...}}；pageUrlExpr 可用 pageNumber / currentGroup / pageSize 三个变量。
+ */
+interface Props {
+  /** 分页对象变量名（Halo 注入，如 posts / photos）；默认 posts */
+  context?: string;
+  /** 第 N 页路径表达式（必需） */
+  pageUrlExpr: string;
+  /** 追加到 th:with 的绑定（如照片页需要 pageSize），写在 targetUrl 之前 */
+  extraWith?: string;
+  /** 当前页变量表达式，默认 ${context}.page；主题数据列表传 curPage */
+  curPageExpr?: string;
+  /** 总页数变量表达式，默认 ${context}.totalPages */
+  totalPagesExpr?: string;
+  /** 分页显隐条件，默认 ${context}.totalPages gt 1 */
+  visibleExpr?: string;
+  /** 上 / 下一页 URL 表达式（裸表达式，组件包成 @{${...}}），默认 ${context}.prevUrl / nextUrl */
+  prevUrlExpr?: string;
+  nextUrlExpr?: string;
+  /**
+   * 上 / 下一页 href 的**完整属性值**，优先于 prevUrlExpr / nextUrlExpr。
+   * 给「禁用态要输出空 href」的调用方用（@{} 包空串会退化成站点根路径 '/'，
+   * 与原有 ${''} 输出不一致）。
+   */
+  prevHref?: string;
+  nextHref?: string;
+  /** 上 / 下一页禁用条件，默认取 Halo 对象的 hasPrevious() / hasNext() */
+  prevDisabledExpr?: string;
+  nextDisabledExpr?: string;
+  class?: string;
+  style?: string;
+}
+
+const {
+  context = "posts",
+  pageUrlExpr,
+  extraWith = "",
+  style,
+  curPageExpr,
+  totalPagesExpr,
+  visibleExpr,
+  prevUrlExpr,
+  nextUrlExpr,
+  prevHref,
+  nextHref,
+  prevDisabledExpr,
+  nextDisabledExpr,
+} = Astro.props;
+const className = Astro.props.class;
+
+const curPage = curPageExpr || `${context}.page`;
+const totalPages = totalPagesExpr || `${context}.totalPages`;
+const hasPages = `\${${visibleExpr || `${totalPages} gt 1`}}`;
+/** 把裸表达式包成 Thymeleaf 链接表达式 @{${...}}（属性值最终就是这个形状） */
+const linkExpr = (expr: string) => "@{${" + expr + "}}";
+const prevUrl = prevHref || linkExpr(prevUrlExpr || `${context}.prevUrl`);
+const nextUrl = nextHref || linkExpr(nextUrlExpr || `${context}.nextUrl`);
+const prevDisabled = prevDisabledExpr || `not ${context}.hasPrevious()`;
+const nextDisabled = nextDisabledExpr || `not ${context}.hasNext()`;
+
+// 页码窗口：当前页居中，两端各留 2 个，共最多 5 个
+// currentGroup 只有插件列表（photos / equipments）的 pageUrlExpr 会用到；
+// 主题数据列表没有 group 概念，不绑定它，避免多算一次 param.group 判空
+const withGroup = Astro.props.context !== undefined;
+const pageWindow = `
+  currentPage=\${${curPage}},
+  totalPages=\${${totalPages}},
+  ${withGroup ? `currentGroup=\${#lists.isEmpty(param.group) ? null : param.group[0]},` : ""}
+  ${extraWith ? extraWith + "," : ""}
+  windowStart=\${currentPage le 3 ? 1 : (currentPage ge totalPages - 2 ? (totalPages - 4 gt 1 ? totalPages - 4 : 1) : currentPage - 2)},
+  windowEnd=\${currentPage le 3 ? (totalPages lt 5 ? totalPages : 5) : (currentPage ge totalPages - 2 ? totalPages : currentPage + 2)}
+`;
+
+/** 指定页码的 th:with：pageNumber 先绑定，targetUrl 才能引用它 */
+const pageWith = (pageExpr: string) =>
+  `pageNumber=${pageExpr}, targetUrl=\${${pageUrlExpr}}`;
+/** 循环体内页号来自 th:each，无需再绑 pageNumber */
+const loopWith = `targetUrl=\${${pageUrlExpr}}`;
+---
+
+<nav
+  th:if={hasPages}
+  th:with={pageWindow}
+  class:list={[className, "flex flex-row justify-center gap-3"]}
+  style={style}
+  th:aria-label="#{pagination.label}"
+  aria-label="Pagination"
+>
+  <a
+    th:href={prevUrl}
+    th:classappend={`\${${prevDisabled} ? ' disabled' : ''}`}
+    th:aria-label="#{pagination.previous}"
+    class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)"
+  >
+    <span class="icon-[material-symbols--chevron-left-rounded] text-[1.75rem]"></span>
+  </a>
+  <div class="pagination-pages flex flex-row items-center rounded-lg bg-(--card-bg) font-bold text-neutral-700 dark:text-neutral-300">
+    <a
+      th:if="${windowStart gt 1}"
+      th:with={pageWith("1")}
+      th:href="@{${targetUrl}}"
+      th:aria-label="#{pagination.page(${pageNumber})}"
+      class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
+    >
+      1
+    </a>
+    <a
+      th:if="${windowStart == 3}"
+      th:with={pageWith("2")}
+      th:href="@{${targetUrl}}"
+      th:aria-label="#{pagination.page(${pageNumber})}"
+      class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
+    >
+      2
+    </a>
+    <span
+      th:if="${windowStart gt 3}"
+      class="icon-[material-symbols--more-horiz] mx-1"
+    ></span>
+
+    <span
+      class="contents"
+      th:each="pageNumber : ${#numbers.sequence(windowStart, windowEnd)}"
+    >
+      <div
+        th:if="${pageNumber == currentPage}"
+        class="flex h-11 w-11 items-center justify-center rounded-lg bg-(--primary) font-bold text-white dark:text-black/70"
+        th:text="${pageNumber}"
+      >
+        1
+      </div>
+      <a
+        th:unless="${pageNumber == currentPage}"
+        th:with={loopWith}
+        th:href="@{${targetUrl}}"
+        th:aria-label="#{pagination.page(${pageNumber})}"
+        class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
+        th:text="${pageNumber}"
+      >
+        2
+      </a>
+    </span>
+
+    <span
+      th:if="${windowEnd lt totalPages - 2}"
+      class="icon-[material-symbols--more-horiz] mx-1"
+    ></span>
+    <a
+      th:if="${windowEnd == totalPages - 2}"
+      th:with={pageWith("${totalPages - 1}")}
+      th:href="@{${targetUrl}}"
+      th:aria-label="#{pagination.page(${pageNumber})}"
+      class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
+      th:text="${pageNumber}"
+    >
+      8
+    </a>
+    <a
+      th:if="${windowEnd lt totalPages}"
+      th:with={pageWith("${totalPages}")}
+      th:href="@{${targetUrl}}"
+      th:aria-label="#{pagination.page(${pageNumber})}"
+      class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
+      th:text="${pageNumber}"
+    >
+      9
+    </a>
+  </div>
+  <a
+    th:href={nextUrl}
+    th:classappend={`\${${nextDisabled} ? ' disabled' : ''}`}
+    th:aria-label="#{pagination.next}"
+    class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)"
+  >
+    <span class="icon-[material-symbols--chevron-right-rounded] text-[1.75rem]"></span>
+  </a>
+</nav>

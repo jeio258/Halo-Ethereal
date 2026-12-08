@@ -5,10 +5,12 @@
 // 约定（改动前必读）：
 // - 依赖外层 Thymeleaf 变量 moment（两页同名）；根元素 th:with 出 content 供 MomentMedia 读取。
 // - 缩进轨道：正文 / 媒体 / 操作栏统一 md:ml-[4.25rem]（头像 3.25rem + 间距 1rem），移动端归零。
-// - 脚本钩子（样式见 components.css，勿改名）：点赞 .moment-upvote-btn / .moment-upvote-count
+// - 脚本钩子（样式见 styles/components/moment.css，勿改名）：点赞 .moment-upvote-btn / .moment-upvote-count
 //   （已投高亮 .is-upvoted）；复制 .moment-copy-btn + data-copy-path（moment-copy.js 绑定）；
 //   水印 .moment-card-watermark。
 // - 正文 id="content" 只在详情页输出（TOC 扫描 #content；列表页重复 id 非法）。
+import "../../styles/components/moment.css";
+import "../../styles/components/upvote.css";
 import MomentMedia from "./MomentMedia.astro";
 
 interface Props {
@@ -69,7 +71,7 @@ const commentCountExpr =
           </div>
         )}
         <!-- 复制链接：链环图标，默认隐藏、卡片 hover / 键盘聚焦渐现（.moment-copy-btn，
-             见 components.css）；-my-2 抵消按钮高度，昵称行不被撑高 -->
+             见 styles/components/moment.css）；-my-2 抵消按钮高度，昵称行不被撑高 -->
         <button
           type="button"
           class="moment-copy-btn -my-2 ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-50 transition hover:bg-(--btn-regular-bg) hover:text-(--primary) active:scale-95"
@@ -195,7 +197,7 @@ const commentCountExpr =
     </footer>
   </div>
 
-  <!-- 右下角 bolt 水印：与页头水印同族，参数可调（components.css） -->
+  <!-- 右下角 bolt 水印：与页头水印同族，参数可调（styles/components/moment.css） -->
   <span
     class="moment-card-watermark icon-[material-symbols--bolt-outline-rounded]"
     aria-hidden="true"

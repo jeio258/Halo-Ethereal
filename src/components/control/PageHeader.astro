@@ -1,6 +1,6 @@
 ---
 // 页头统一组件（分组页与分类 / 标签 / 作者详情页共用：眉题 + 标题 + 简介 + 已筛选钮 +
-// 统计片 + 右侧 slot），容器自带内边距（样式见 components.css 的 .page-head-modern）。
+// 统计片 + 右侧 slot），容器自带内边距（样式见 styles/components/page-header.css 的 .page-head-modern）。
 //
 // 约定（Thymeleaf 表达式字符串传 props，与 FilterTab 一致）：
 // - titleExpr / filteredExpr / filteredClearExpr 传完整表达式（含 ${} 或 #{}）；
@@ -10,6 +10,8 @@
 // - filteredExpr 缺省则清除钮不渲染（wishes 为客户端筛选、无 URL 参数）。
 // - 右侧按钮 / 徽章放 slot="right"；stats 的 valueExpr 传数值、labelExpr 传词条，
 //   可选 key 渲染成 .stat[data-stat] 供筛选脚本改写数值，无数字可展示的页面不传。
+import "../../styles/components/page-header.css";
+
 export interface HeaderStat {
   valueExpr: string;
   value: string;

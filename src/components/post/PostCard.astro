@@ -1,9 +1,10 @@
 ---
 import PostMeta from "./PostMeta.astro";
 import {
+  cardCoverSizes,
   cardCoverSrcExpr,
   cardCoverSrcsetExpr,
-} from "../utils/responsive-image";
+} from "../../utils/responsive-image";
 
 /**
  * 底部统计图标块的圆角灰底样式（四项共用）。
@@ -115,13 +116,13 @@ const statIconClass =
     <div class="pointer-events-none absolute z-20 flex h-full w-full items-center justify-center">
       <span class="icon-[material-symbols--chevron-right-rounded] scale-50 text-5xl text-white opacity-0 transition group-hover:scale-100 group-hover:opacity-100"></span>
     </div>
-    <!-- sizes：桌面按列表模式上限取值 = 内容列 1024px × --post-card-cover-width(34%) ≈ 348px；
-         网格模式封面为卡片宽减 2rem（约 298px），348px 对两者都够用且不会超选到 800 档。
-         移动端 = 100vw − 卡片 mx-4 与页面 px-4（4rem）。与 variables.css 的封面占比成对，改一处需同步 -->
+    <!-- sizes 与 srcset 成对存放在 utils/responsive-image.ts（cardCoverSizes）：
+         桌面取列表模式上限 348px（内容列 1024px × --post-card-cover-width 34%），
+         移动端 100vw − 卡片 mx-4 与页面 px-4，改封面占比时需同步 -->
     <img
       th:src={cardCoverSrcExpr()}
       th:srcset={cardCoverSrcsetExpr()}
-      sizes="(min-width: 768px) 348px, calc(100vw - 4rem)"
+      sizes={cardCoverSizes}
       th:alt="${post.spec.title}"
       loading="lazy"
       decoding="async"

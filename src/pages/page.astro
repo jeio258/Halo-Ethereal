@@ -1,5 +1,6 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { absoluteUrlExpr } from "../utils/site-url";
 ---
 
 <MainGridLayout
@@ -12,7 +13,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     <!-- 独立页面 canonical（开关见「杂项设置 → SEO 设置」）；og 标签由 Layout.astro 统一输出 -->
     <link
       rel="canonical"
-      th:href="@{${site.url + singlePage.status.permalink}}"
+      th:href={absoluteUrlExpr("singlePage.status.permalink")}
       th:if="${theme.config?.misc?.seo?.enable_metadata != false}"
     />
   </Fragment>

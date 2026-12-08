@@ -2,7 +2,7 @@
 // 移动端菜单栏：按「菜单样式」渲染两种模式——accordion（默认，导航栏下方下拉面板）/
 // drawer（右侧滑出圆角卡片）；数据源一致（theme.config?.layout?.mobileMenu?.menu 或主菜单），
 // 模式由 navbar.ts 按 #nav-menu-root 是否存在判定。
-import SiteLogo from "../SiteLogo.astro";
+import SiteLogo from "../nav/SiteLogo.astro";
 ---
 
 <!-- 抽屉模式（layout.mobileMenu.style = drawer）。#nav-menu-root 只是无 role 的
@@ -227,6 +227,18 @@ import SiteLogo from "../SiteLogo.astro";
             th:if="${childItem.spec.target?.value == '_blank'}"
             class="icon-[fa6-solid--arrow-up-right-from-square] text-[0.9rem] text-black/50 dark:text-white/50 flex-shrink-0"
           ></span>
+        </a>
+      </div>
+      <!-- 用户入口（抽屉里只有一行位置）：未登录=登录，已登录=个人中心；
+           文案与 href 由 assets/navbar.js（共享模块 _user-entry）按探测结果改写 -->
+      <div class="mt-1 border-t border-black/5 pt-1 dark:border-white/10">
+        <a
+          data-user-mobile
+          th:href="@{/login}"
+          class="group flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-bold text-black/75 transition hover:bg-black/5 hover:text-(--primary) dark:text-white/75 dark:hover:bg-white/10"
+          th:text="#{nav.login}"
+        >
+          登录
         </a>
       </div>
     </div>
