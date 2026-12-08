@@ -147,6 +147,12 @@
   };
   // 共享 IP 定位：腾讯链路（需 Key）与免 Key 双源链路各一份实现，
   // 天气小组件与欢迎弹窗共用——两处此前各写一份，行为迟早不一致。
+  // 免 Key 链路的并发去重：天气小组件与欢迎弹窗各自会发起一次，命中同一个 promise
+  // 只走一轮外部请求（uapis 探测 + 兜底 ipwho.is）。结果缓存 10 分钟，覆盖同一次
+  // 访问里先后发起的调用；失败不缓存，调用方可重试。
+  var ipLocatePending = null;
+  var ipLocateAt = 0;
+  var IP_LOCATE_TTL = 600000;
   window.__etherealGeo = {
     // 腾讯 IP 定位（JSONP，需 Key），成功返回 ad_info（含 nation/province/city/district/adcode）
     tencentAdInfo: async function (key) {
@@ -164,48 +170,76 @@
       if (!info) throw new Error("tencent ip miss");
       return info;
     },
-    // 免 Key IP 定位（api.ip.sb → ipwho.is 双源），返回经纬度与地名；
-    // 英文地名再用 open-meteo geocoding 回译中文（与天气小组件同口径），
-    // 回译失败保留原名，不阻断调用方。
-    ipLocate: async function () {
-      async function fromIp(url, read) {
-        var j = await window.__etherealHttp.json(url);
-        var loc = read(j);
-        if (!loc || loc.lat == null || loc.lon == null) {
-          throw new Error("ip geo miss");
+    // 免 Key IP 定位（uapis → ipwho.is 双源），返回经纬度与地名。
+    // 主源 uapis.cn 只有 A 记录，物理上只能走 IPv4——双栈网络里浏览器优先 IPv6，
+    // 而运营商 IPv6 前缀在 IP 库中常被登记成骨干节点（实测电信 240e:: → 北京），
+    // 会导致定位错城市；同时它的 region 已是中文（"中国 广西 崇左"），省掉回译请求。
+    // 兜底 ipwho.is 返回英文城市名，仍用 open-meteo geocoding 回译中文（回译失败保留原名）。
+    // 主源限流为 4 次/秒、1500 积分/月（按访客 IP 计），超额返回 429 时自动落到兜底。
+    // 并发调用共用同一个 promise。
+    ipLocate: function () {
+      if (ipLocatePending && Date.now() - ipLocateAt < IP_LOCATE_TTL) {
+        return ipLocatePending;
+      }
+      var pending = (async function () {
+        async function fromIp(url, read) {
+          var j = await window.__etherealHttp.json(url);
+          var loc = read(j);
+          if (!loc || loc.lat == null || loc.lon == null) {
+            throw new Error("ip geo miss");
+          }
+          return loc;
         }
+        var loc;
+        try {
+          // 主源：region 形如 "中国 广西 崇左"，取末段为城市名；已是中文，无需回译
+          var md = await window.__etherealHttp.json(
+            "https://uapis.cn/api/v1/network/myip",
+          );
+          // 去掉国家名，剩下的末段即城市（直辖市如「中国 北京 北京」也成立）；
+          // 只剩国家名时视为未知城市，交给调用方显示「当前位置」
+          var parts = String((md && md.region) || "")
+            .trim()
+            .split(/\s+/)
+            .filter(function (t) {
+              return t && t !== "中国" && t !== "China";
+            });
+          var cnCity = parts.length ? parts[parts.length - 1] : "";
+          if (!md || md.latitude == null || md.longitude == null) {
+            throw new Error("uapis geo miss");
+          }
+          loc = { lat: md.latitude, lon: md.longitude, city: cnCity };
+          return loc;
+        } catch (e) {
+          loc = await fromIp("https://ipwho.is/", function (j) {
+            if (!j || !j.success) return null;
+            return {
+              lat: j.latitude,
+              lon: j.longitude,
+              city: j.city || j.region || "",
+            };
+          });
+        }
+        if (!loc.city) return loc;
+        try {
+          var g = await window.__etherealHttp.json(
+            "https://geocoding-api.open-meteo.com/v1/search?name=" +
+              encodeURIComponent(loc.city) +
+              "&count=1&language=zh&format=json",
+          );
+          var hit = g && g.results && g.results[0];
+          if (hit && hit.name) loc.name = hit.name;
+        } catch (e) {}
         return loc;
-      }
-      var loc;
-      try {
-        loc = await fromIp("https://api.ip.sb/geoip", function (j) {
-          return {
-            lat: j && j.latitude,
-            lon: j && j.longitude,
-            city: (j && (j.city || j.region)) || "",
-          };
-        });
-      } catch (e) {
-        loc = await fromIp("https://ipwho.is/", function (j) {
-          if (!j || !j.success) return null;
-          return {
-            lat: j.latitude,
-            lon: j.longitude,
-            city: j.city || j.region || "",
-          };
-        });
-      }
-      if (!loc.city) return loc;
-      try {
-        var g = await window.__etherealHttp.json(
-          "https://geocoding-api.open-meteo.com/v1/search?name=" +
-            encodeURIComponent(loc.city) +
-            "&count=1&language=zh&format=json",
-        );
-        var hit = g && g.results && g.results[0];
-        if (hit && hit.name) loc.name = hit.name;
-      } catch (e) {}
-      return loc;
+      })();
+      ipLocateAt = Date.now();
+      // 失败不缓存，调用方重试时重新发起
+      ipLocatePending = pending.catch(function (e) {
+        ipLocatePending = null;
+        ipLocateAt = 0;
+        throw e;
+      });
+      return ipLocatePending;
     },
   };
   // 大数格式化：中文站以「万」为单位（÷10000），英文站以 k 为单位（÷1000）

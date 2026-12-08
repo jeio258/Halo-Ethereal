@@ -92,6 +92,16 @@ const className = Astro.props.class;
       content: "—— ";
     }
 
+    /* 接口不带出处（如 uapis saying）时收起整行，不留孤立的「—— 」与 6px 空隙；
+       :has 不支持的旧浏览器只是多留一点空白，不影响内容 */
+    .hitokoto-author:empty {
+      display: none;
+    }
+
+    .hitokoto-author-row:has(.hitokoto-author:empty) {
+      display: none;
+    }
+
     .hitokoto-loading .hitokoto-text {
       opacity: 0.5;
     }
@@ -164,7 +174,8 @@ const className = Astro.props.class;
       var refreshBtn = widgetRoot.querySelector("#hitokotoRefresh");
 
       // 读取后台配置：留空则使用内置默认
-      var API = card.getAttribute("data-api") || "https://v1.hitokoto.cn/";
+      var API =
+        card.getAttribute("data-api") || "https://uapis.cn/api/v1/saying";
       var fallbackText =
         card.getAttribute("data-fallback-text") || "世界很大，开心第一。";
       var fallbackSource =
@@ -179,6 +190,7 @@ const className = Astro.props.class;
           if (!resp.ok) throw new Error("Network response was not ok.");
           var contentType = resp.headers.get("content-type") || "";
           // JSON 响应：兼容 hitokoto 标准字段与常见自定义字段
+          // （uapis saying 只返回 { text }，没有出处，author 自然为空）
           if (contentType.indexOf("application/json") !== -1) {
             var data = await resp.json();
             return {

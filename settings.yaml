@@ -1478,7 +1478,7 @@ spec:
         - $formkit: group
           name: weather
           label: 时间天气小组件
-          help: "把「时间天气」加入任一侧边栏列表即显示；天气数据默认走免 Key 的 open-meteo 链路，填写下方腾讯 Key 后优先走腾讯链路（更贴近国内天气口径，失败自动回退免 Key），该 Key 同时供欢迎弹窗的 IP 定位复用"
+          help: "把「时间天气」加入任一侧边栏列表即显示；天气与定位由同一个接口一次取回（免 Key、按访客 IPv4 判断，移动网络下比双栈更准）。下方腾讯 Key 只用于欢迎弹窗的 IP 定位（可显示到区县），天气不再使用它"
           value:
             tencent_key: ""
             city: ""
@@ -1488,12 +1488,12 @@ spec:
               name: tencent_key
               label: 腾讯位置服务 Key
               value: ""
-              help: "可选，留空时天气走免 Key 链路。腾讯位置服务 Key（免费注册：https://lbs.qq.com/dev/console/application/mine）；Key 会明文出现在前端源码中，建议配置域名白名单，并在控制台为「天气」与「IP 定位」分别分配合额。"
+              help: "可选，仅用于欢迎弹窗的 IP 定位（可显示到区县），天气不读取该 Key。腾讯位置服务 Key（免费注册：https://lbs.qq.com/dev/console/application/mine）；Key 会明文出现在前端源码中，建议配置域名白名单与额度上限。"
             - $formkit: text
               name: city
               label: 城市
               value: ""
-              help: "组件显示的城市名，如 芜湖、上海、北京；留空则按访客 IP 自动定位当前城市。填写纯数字（行政区划编码，如 110000）仅腾讯链路有效（需先填腾讯 Key）；未配置 Key 时该编码无法查询，请填城市名，留空则按访客 IP 定位"
+              help: "组件显示的城市名，如 芜湖、上海、北京；留空则按访客 IP 自动定位当前城市（IPv4 库，移动网络下比双栈更准）。也可填纯数字行政区划编码（如 110000、340200）按行政区查询；两者查不到时按访客 IP 兜底"
             - $formkit: switch
               name: gps
               label: 精确定位按钮
@@ -1514,7 +1514,7 @@ spec:
               name: hitokoto_api
               label: 一言 API 地址
               value: ""
-              help: "留空则使用内置默认一言 API（https://v1.hitokoto.cn/）"
+              help: "留空则使用内置默认一言 API（https://uapis.cn/api/v1/saying，只返回句子、不含出处）。可填自己的接口，返回 JSON（支持 text/hitokoto/content/sentence 字段与 from/author 出处）或纯文本；出处为空时该行自动收起"
             - $formkit: text
               name: fallback_text
               label: 获取失败文案
