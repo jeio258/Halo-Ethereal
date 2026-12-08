@@ -31,9 +31,9 @@ Ethereal 是一款基于 Astro 构建的 **Halo CMS 主题**：先用 Astro 写�
 ## 2. 目录结构速览
 
 - `src/pages/*.astro` — 页面模板（`post.astro`、`index.astro`、`category.astro` 等）
-- `src/components/*.astro` / `*.svelte` — 可复用组件；`control/` 为分组页共享控件（`FilterTab` / `FilterTabs` / `PageHeader`，表达式以字符串 prop 传入，见 6.6）；`widget/` 为侧边栏小组件（`WidgetSwitch.astro` 是条目分派片段库，见 6.3）
+- `src/components/` — 按职责归类，不按文件类型平铺：`post/`（`PostCard` / `PostList` / `PostMeta` / `CopyButton`）、`footer/`（`Footer*` 系列）、`nav/`（`Navbar` / `SiteLogo` / `UserEntry` / `NavMenuPanel` / `Search` / `LightDarkSwitch`）、`moment/`、`portfolio/`、`effects/`（波浪 / 全屏 Hero）、`control/`（分组页共享控件：`FilterTab` / `FilterTabs` / `PageHeader` / `Pagination` / `GroupPagination` / `WelcomePopup` / `BackToTop`，表达式以字符串 prop 传入，见 6.6）、`widget/`（侧边栏小组件，`WidgetSwitch.astro` 是条目分派片段库，见 6.3）、`photos/`、`misc/`
 - `src/layouts/*.astro` — 页面布局（`Layout.astro`、`MainGridLayout.astro`）
-- `src/styles/*.css` — 全局样式与 CSS 变量（`variables.css` 定义主题色 / 圆角等）
+- `src/styles/*.css` — 全局样式与 CSS 变量（`variables.css` 定义主题色 / 圆角等）；`src/styles/components/*.css` — 组件样式按页族/组件拆分（见 6.10）
 - `src/types/config.ts` — `theme.config` 的类型定义
 - `src/utils/*.ts` — 工具（`post-list-config.ts`、`responsive-image.ts`）
 - `src/scripts/assets/*.ts` — 经典脚本源码（见 6.1）；`src/scripts/vendor/` — 第三方 vendored 资产
@@ -150,9 +150,10 @@ src/scripts/vendor/*.js →(原样拷贝, build:start)→ public/assets/*.js
 - `src/scripts/assets/` 是全部经典脚本源码（含 `// @ts-nocheck` 的 legacy 脚本，统一 `.ts` 后缀，兼容 nodemon watch）；`public/assets/` 是纯产物目录。
 - `public/assets/*.js` 已从 git 移除跟踪：新克隆首次构建前没有这些 js 属正常，跑一次构建即可生成；不要把它们重新 `git add` 回来。
 - `src/scripts/vendor/` 存放第三方 vendored 资产（如 qrcode.bundle.js UMD），构建期原样拷贝、不经 esbuild 编译。
-- `_` 前缀文件（如 `_theme-config.ts`）是被 import 的共享模块，不是独立入口，esbuild 会内联进各入口。
+- `_` 前缀文件（如 `_sakura-core.ts`）是被 import 的共享模块，不是独立入口，esbuild 会内联进各入口。
 - 产物带 `/*__ETHEMEAL_MINIFIED__*/` 标记；build:done 只压缩白名单内 public 产物，不碰 Astro/Vite 的 hashed module 文件。
 - nodemon 的 ext 不含 js 是有意的（防「编译 → 重建」死循环），不要给 nodemon.json 加 js。
+- `src/scripts/assets/boot.ts` → `public/assets/boot.js`：Layout.astro `<head>` 里的全局取词 / 腾讯 JSONP / 大数格式化启动脚本（原内联块原样迁入）。它**必须是同步经典脚本**，不能改 `defer`——head 的默认语言引导（`th:inline`）与 body 内各 widget 的 `is:inline` 脚本都在解析期读 `window.__t` / `__etherealTencent` / `__etherealBigNum`，延后执行会拿到 `undefined`（见 Layout.astro 引入处注释）。
 
 **内联脚本压缩**（`astro.config.mjs` 的 `minifyInlineScripts` integration → `scripts/minify-inline-scripts.mjs`）：`is:inline` 脚本不经打包，注释与缩进会原样下发，故 build:done 用 esbuild 就地压缩产物 HTML 的 `<script>` 正文。判定是通用的，新增内联脚本无需登记。
 
@@ -225,9 +226,9 @@ widget.sticky == false and widgets.subList(0, widgetStat.index).?[#this.sticky =
 - **面板结构**：后台开关在 `layout.mobileMenu.visitorStyle` 子组，缺省视为开启；开关为**标签页级**（外观 / 壁纸 / 特效），仅在总开关 `enable` 开启时显示；Tab 栏由 `DisplaySettings.svelte` 的 `visibleTabs` 驱动（≥2 个显示 Tab 栏、=1 个直接渲染该分区）。`Navbar.astro` 显示设置按钮的 `th:if` 与 `ConfigCarrier.astro` 的 `th:data-visitor-*` 一一对应——**新增 / 删除标签页开关两处必须同步**（Thymeleaf 无法从 data 属性推导）。
 - **localStorage 键清单（改键名需三处同步）**：`postListLayout`、`cardBorder`、`cardFollowTheme`、`navbarBlur`、`postListMasonry`、`wallpaperOpacity`、`wallpaperBlur`、`wallpaperCardAlpha`、`bannerDisplay`、`bannerWave`、`bannerTitle`、`sakuraEnabled`。开关关闭时对应键会被忽略并清理（与 `fixed` 固定色调、`__eecs` 语义一致）。**`cardHoverLift` 已退役**（卡片悬浮恒用后台默认），首帧脚本仅清理其残留键。
 - **默认值链路**：后台 `theme.config` → `ConfigCarrier.astro` 的 `th:data-*` 属性 → `setting-utils.ts` 读取；重置默认值也从 ConfigCarrier 读，勿依赖 body 内联变量（被 JS 覆盖后原值丢失）。
-- **Banner 展示体系**：`#banner-wrapper` / `#scroll-down-indicator` / `#banner-credit` / 波浪容器恒渲染（已去 `th:if`），显隐与定位全由 `html[data-banner-display]` 门控（`components.css`）；`applyBannerDisplay` 同时切 `body.enable-banner` 并按模式重算 `--banner-height-extend` px（全屏 65vh / 横幅 30vh，数值来自 `constants.ts`）；波浪开关用 `body.wave-disabled`。
+- **Banner 展示体系**：`#banner-wrapper` / `#scroll-down-indicator` / `#banner-credit` / 波浪容器恒渲染（已去 `th:if`），显隐与定位全由 `html[data-banner-display]` 门控（`styles/components/banner.css`）；`applyBannerDisplay` 同时切 `body.enable-banner` 并按模式重算 `--banner-height-extend` px（全屏 65vh / 横幅 30vh，数值来自 `constants.ts`）；波浪开关用 `body.wave-disabled`。
 - **高度换算基准**：`cssVhViewportHeight()`（与 CSS 100vh 同基准，**不能**用 `window.innerHeight`——动态地址栏浏览器会露缝）；写入统一走 `writeBannerHeightExtend()`（含写守卫）。同步点：`variables.css` 默认值、`Layout.astro` 两处内联脚本（探针手写拷贝）、`banner-sync.ts`。
-- **模式切换过渡**：窗口类 `html.banner-mode-transitioning` 由 `applyBannerDisplay` 临时挂、结束移除；`components.css` 内分四组（窗口过渡 / 层化清单 / 移动端瞬时化 / 媒体层桌面专属）。三个同步点：窗口内**新增带过渡的元素**要加进瞬时化清单；层化容器内**新增 fixed 元素**要移出；两处 **768px 断点**联动。细节见 `components.css` 对应注释块；**勿凭直觉改动**（撤掉移动端层化会回归切换卡顿）。
+- **模式切换过渡**：窗口类 `html.banner-mode-transitioning` 由 `applyBannerDisplay` 临时挂、结束移除；`styles/components/banner.css` 内分四组（窗口过渡 / 层化清单 / 移动端瞬时化 / 媒体层桌面专属）。三个同步点：窗口内**新增带过渡的元素**要加进瞬时化清单；层化容器内**新增 fixed 元素**要移出；两处 **768px 断点**联动。细节见 `styles/components/banner.css` 对应注释块；**勿凭直觉改动**（撤掉移动端层化会回归切换卡顿）。
 - **导航栏显隐**：固定 / 非固定两种模式在桌面端（≥1024px）都是 fixed，区别只在 `navbar-hidden` 是否生效（固定模式强制 `translate:none` 永不隐藏）；**别把非固定模式退回 sticky**（sticky 粘附范围只有 `#top-row`，滚出后上滑回不来）。方向判定有 8px 死区（`SCROLL_DIRECTION_DEADZONE_PX`）；状态统一在 `scrollFunction` 末尾落定（含移动端 / 固定 / 无导航栏的清理），隐藏态同步加 `inert`。隐藏时给 body 加 `dynamic-navbar-hidden`，`Layout.astro` 用它把 `--navbar-sticky-offset` 归零，侧栏吸顶 top 与目录 max-height 统一引用。
 - **脚本顺序与门控**：`visitor-post-layout.js`（同步、首帧换布局类）必须在 `post-list-layout.js`（defer、瀑布流）之前，后者暴露 `window.__postListRelayout` 供换类后重排；文章页三件套 `post-like / post-share / post-reward` 按 `actionBar.*` 子开关 `th:if` 门控（`post-reward` 还要 `rewardFinder != null`，插件停用即不渲染），`qrcode.bundle.js` 由 `post-share.js` 首次生成海报时经 `data-qr-src` 注入；banner 6 个脚本按 `mode == 'carousel'` / `isVideo` / `mobileActive` 门控（与 `#banner-wrapper` 的 `th:with` 同源）；`friends.bundle.js` 按列表非空门控、`links.bundle.js` 恒加载（外部门控已改脚本内守卫）；`window.__themeConfig` 缓存契约——首个消费脚本 parse 并写入、其余复用，不得各自 `JSON.parse`；樱花特效门控见 `Layout.astro` 尾部（默认值走 `data-sakura-default`，参数在 `_sakura-config.ts`、绘制核心 `_sakura-core.ts` 共享）。
 - **面板文案 i18n**：`display.*` 键需同时维护 `i18n/*.properties` 与 `Layout.astro` 的 `i18nInlineScript` 两处。
@@ -260,11 +261,58 @@ widget.sticky == false and widgets.subList(0, widgetStat.index).?[#this.sticky =
 - **卡片底色**：需要悬浮反馈的卡片统一走 `--btn-card-bg-hover`——`.btn-card` 自带，`.card-base` 卡片补 `hover:bg-(--btn-card-bg-hover)`；深色取值只比 `--card-bg` 亮一档（见 `variables.css` 注释），保持「浅浅的」、不泛主题色。
 - **主色淡底只用于小型卡片 / 条目**（如关于页的 `.about-proj` / `.about-friend`）；大卡片（时间轴、打赏收款码）不加悬浮底色，也不叠主色。别再给卡片加 `group-hover` 渐变遮罩——会与统一底色叠加成双层效果。
 - 上浮 + 主题色阴影由 `.card-hover-lift` 与后台「卡片悬浮效果」开关统一控制，不要各自另写。
-- **过渡时长统一**：唯一取值是 `--card-hover-duration`（`variables.css`，300ms）。`.card-hover-lift` 在 `components.css` 的非分层段统一兜底（原因见该处注释）；关于页卡、页脚友链、状态弹窗、打赏模态框直接引用该变量，勿写死 `0.3s`。
+- **过渡时长统一**：唯一取值是 `--card-hover-duration`（`variables.css`，300ms）。`.card-hover-lift` 在 `styles/components/surfaces.css` 的非分层段统一兜底（原因见该处注释）；关于页卡、页脚友链、状态弹窗、打赏模态框直接引用该变量，勿写死 `0.3s`。
 
 ### 6.9 移动端菜单的 `#` 占位项
 
 `href` 填 `#` 的菜单项只作分组标题、不承担跳转。三处依赖该约定：`navbar.ts` 手风琴样式下该行兼作子菜单展开器、`NavMenuPanel.astro` 抽屉样式下不渲染该父项、`navbar.ts` 抽屉高亮跳过占位链接——改约定（如再支持 `javascript:;`）须三处同步。
+
+### 6.10 组件样式按页族拆分（`src/styles/components/`）
+
+`components.css` 已按页族拆成 13 个文件，**规则、声明、书写顺序与 `@layer components` 归属全部原样**（拆分前后 selector+declaration 集合必须逐条相等）：
+
+| 文件              | 内容                                                                                          | 引入方                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `base.css`        | 基类：`.card-base` / `.btn-*` / `.float-panel` / 文字层级 / 圆角三角 / 模态滚动锁与弹窗条目卡 | `src/scripts/app.ts`（全局）                                     |
+| `layout.css`      | 页宽 / 主内容面板与 banner 位移 / 入场退出动画 / 波浪 / 目录容器                              | 同上                                                             |
+| `banner.css`      | 壁纸与横幅：模式切换、全屏 hero / classic、透明壁纸磨砂、署名与媒体层                         | 同上（非首页也有全屏壁纸，必须全局）                             |
+| `navbar.css`      | 导航栏磨砂 / 纯色、二级面板、移动端抽屉                                                       | 同上                                                             |
+| `toc.css`         | 目录条目（高亮条 / hover 位移 / 活动标题色）                                                  | 同上（条目由 app.ts 生成）                                       |
+| `surfaces.css`    | 卡片悬浮语言、卡片边框/阴影开关、PhotoSwipe 过渡复位                                          | 同上（样式开关跨页）                                             |
+| `filters.css`     | 胶囊池 `.seg-*`                                                                               | 同上（导航栏「显示设置」面板复用 `.seg-item` 基态，属跨页依赖）  |
+| `post.css`        | 文章摘要盒 + 打字机光标                                                                       | `src/pages/post.astro`                                           |
+| `upvote.css`      | 点赞失败抖动                                                                                  | `src/pages/post.astro`、`src/components/moment/MomentCard.astro` |
+| `status.css`      | 在线状态图标微动效                                                                            | `src/components/widget/Profile.astro`、`src/pages/about.astro`   |
+| `moment.css`      | 瞬间正文 / 媒体宫格 / 瞬间卡片                                                                | `src/components/moment/MomentCard.astro`                         |
+| `friends.css`     | 朋友圈时间轴 / 头像 / 同博主分组                                                              | `src/pages/friends.astro`                                        |
+| `page-header.css` | 页头、头部卡、水印、统计方片、动作钮、已筛选钮                                                | `src/components/control/PageHeader.astro`                        |
+
+约定：
+
+- 新增页面专属样式写对应页族文件，由页面/组件 `import`；只有「多页共用且无法归到某个组件」的段才进 `app.ts`。
+- 每文件首行的 `@reference "../global.css"` 是 Tailwind 编译前提（`@apply` / 主题变量），不要删。
+- 页面 CSS 由 Astro 打进该页产物（<4KB 会被内联成页内 `<style>`），`<link>` 顺序必须保持「全局 Layout.css 在前、页面 CSS 在后」——拆分前页面专属段本就排在导航栏之后，顺序反了会改变级联结果。
+- 改样式后要看规则集合差异：可先用浏览器 CSSOM 导出每页规则，再逐页确认「被移出的选择器在本页 DOM 上 0 命中」。
+
+### 6.11 视觉回归脚本（`scripts/visual-regression.mjs`）
+
+零依赖（Node ≥22 内置 `WebSocket` / `zlib`），用系统 Chrome 的 DevTools Protocol 全页截图并做像素比对；不依赖 playwright / puppeteer / pngjs。适合「只做搬家」的样式改动在部署前后各跑一次：
+
+```bash
+# 1. 部署前（基线）
+node scripts/visual-regression.mjs --base https://blog.kfkf.asia \
+  --routes /,/archives,/skills,/timeline,/photos,/links,/friends,/portfolio,/about,/archives/hello-halo \
+  --out /tmp/vis/before --mode capture
+
+# 2. 合并部署后再截一次，然后比对（默认阈值 0.5% 像素）
+node scripts/visual-regression.mjs --base https://blog.kfkf.asia --routes ... --out /tmp/vis/after --mode capture
+node scripts/visual-regression.mjs --baseline /tmp/vis/before --out /tmp/vis/after --threshold 0.005 --mode compare
+```
+
+- 视口固定 1440×900 / 390×844（`--viewport` 可覆盖），整页截图；文件名 `<路由>@<宽>x<高>.png`，`compare` 按同名文件逐张比对，输出每条差异百分比、失败列表，超阈值退出码 1。
+- Chrome 路径取 `--chrome` 或 `CHROME_PATH`，默认 `/usr/bin/google-chrome`。
+- 默认 `--freeze` 会禁掉 CSS 动画/过渡、暂停视频、隐藏樱花 Canvas；默认 `--ignore` 移出 `#canvas_sakura` / `#hitokoto` / `#weather` / `#site-stats` / `#popular-posts`（逐次随机的文本与计数：文本长度变化会改行高、让后续整页错位），`--ignore ""` 可恢复全量比对；`--ignore-mode visibility` 改为保留占位。
+- 截图前会等 `load` + 网络空闲（`--idle`）+ 字体就绪 + 图片解码，并回到页顶；首屏轮播 / 打字机等非常驻状态建议用 `--ignore` 排除。
 
 ## 7. 常见坑（务必注意）
 
@@ -304,7 +352,7 @@ widget.sticky == false and widgets.subList(0, widgetStat.index).?[#this.sticky =
 
 **滚动锁与弹层**
 
-- **弹层锁滚动要锁 `<html>`，绝不能锁 `<body>`**：主题的自定义滚动条（OverlayScrollbars）会把 `<html>` 变成滚动视口（`html` 出现 `data-overlayscrollbars-viewport`，`overflow-y` 不再是 `visible`），此时 `body` 的 overflow 不再传播到视口——给 body 设 `overflow:hidden` 会让 body 自成滚动容器（内部 `scrollTop` 恒 0），背景页瞬间回顶。统一走 `src/utils/scroll-lock.ts` 的 `lockPageScroll` / `unlockPageScroll`（类名 `html.modal-scroll-locked`，CSS 在 `components.css` 末尾），换页复位用 `resetPageScrollLock()`。新增弹层别再手写 `document.body.style.overflow`。
+- **弹层锁滚动要锁 `<html>`，绝不能锁 `<body>`**：主题的自定义滚动条（OverlayScrollbars）会把 `<html>` 变成滚动视口（`html` 出现 `data-overlayscrollbars-viewport`，`overflow-y` 不再是 `visible`），此时 `body` 的 overflow 不再传播到视口——给 body 设 `overflow:hidden` 会让 body 自成滚动容器（内部 `scrollTop` 恒 0），背景页瞬间回顶。统一走 `src/utils/scroll-lock.ts` 的 `lockPageScroll` / `unlockPageScroll`（类名 `html.modal-scroll-locked`，CSS 在 `styles/components/base.css` 末尾），换页复位用 `resetPageScrollLock()`。新增弹层别再手写 `document.body.style.overflow`。
 - 该坑只在 OS 真正接管 `<html>` 的环境复现（本地 macOS headless 下 `cancel.nativeScrollbarsOverlaid` 会取消 OS，看不出问题），验证时要在真实站点上滚动后开弹层看 `window.scrollY` 是否归零。
 
 **i18n 与外部资源**
