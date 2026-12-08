@@ -1,9 +1,9 @@
 // @ts-nocheck —— legacy 手写脚本迁入源码目录（保持 ES5 原样，不做类型改造）
 // Banner 叠加层：首页可见 + 居中 + 空间不足隐藏。
-// 注：标题/副标题的响应式字号已迁至 components.css 的媒体查询（SSR 首帧即生效，
+// 注：标题/副标题的响应式字号已迁至 styles/components/banner.css 的媒体查询（SSR 首帧即生效，
 // 修复旧实现「先以桌面内联字号渲染、本脚本 defer 执行后才收窄」造成的移动端首屏
 // 大字号闪变）。本脚本不再读写任何元素字号——勿在此处加回字号逻辑（内联 font-size
-// 会盖过媒体查询，详见 components.css 字号块注释）。
+// 会盖过媒体查询，详见 styles/components/banner.css 字号块注释）。
 (function () {
   // ── Banner 常量 ──
   var MIN_BANNER_HEIGHT = 180;

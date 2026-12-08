@@ -1,5 +1,5 @@
 // @ts-nocheck —— legacy 手写脚本迁入源码目录（保持 ES5 原样，不做类型改造）
-// 瞬间点赞（已投高亮 + 禁用点击 = .is-upvoted，样式见 components.css「瞬间卡片」段）
+// 瞬间点赞（已投高亮 + 禁用点击 = .is-upvoted，样式见 styles/components/upvote.css 与 moment.css「瞬间卡片」段）
 (function () {
   function init() {
     document.querySelectorAll(".moment-upvote-btn").forEach(function (btn) {

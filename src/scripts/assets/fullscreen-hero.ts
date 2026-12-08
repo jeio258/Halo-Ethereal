@@ -8,6 +8,7 @@
 // 边界：非首页标题隐藏由 CSS / banner-text-hidden 类负责，脚本不碰 display、只清内联
 //   opacity；访客关闭标题的 opacity:0 !important 优先。
 import { readDurBannerMs } from "../../utils/dur-banner";
+import { onSwupReady } from "../../utils/swup-hooks";
 
 (() => {
   if (typeof window === "undefined" || window.__fullscreenHeroBound) return;
@@ -16,7 +17,7 @@ import { readDurBannerMs } from "../../utils/dur-banner";
   const BLUR_RAMP_SCROLL = 300; // px：首页下滑该距离后模糊达到最大值
   const BLUR_QUANTIZE_STEP = 2; // px：模糊量化步长
   const TITLE_FADE_RATIO = 0.5; // 半个视口高内标题完全淡出
-  // 标题区透明度低于该值即挂 hero-title-faded（components.css 据此禁用 #banner-links
+  // 标题区透明度低于该值即挂 hero-title-faded（styles/components/banner.css 据此禁用 #banner-links
   // 的指针事件，防止"淡到看不见却仍可点"的隐形热区；保持 0.5 使"还看得清时可点"）
   const TITLE_LINK_FADE_THRESHOLD = 0.5;
   const INDICATOR_HIDE_SCROLL = 100; // px：hero 首页滚动超过该距离隐藏向下箭头
@@ -73,7 +74,7 @@ import { readDurBannerMs } from "../../utils/dur-banner";
     if (opacity !== lastTitleOpacity) {
       lastTitleOpacity = opacity;
       el.style.opacity = opacity;
-      // 淡到阈值以下 → 挂 hero-title-faded，由 components.css 禁用 #banner-links 的
+      // 淡到阈值以下 → 挂 hero-title-faded，由 styles/components/banner.css 禁用 #banner-links 的
       // 指针事件（opacity 关不掉指针事件）。本函数滚动时逐帧调用，类切换必须记忆化
       const faded = parseFloat(opacity) < TITLE_LINK_FADE_THRESHOLD;
       if (faded !== lastTitleFaded) {
@@ -114,7 +115,7 @@ import { readDurBannerMs } from "../../utils/dur-banner";
       ?.classList.toggle("hide", shouldHide);
   }
 
-  /** 开一次模糊过渡窗口（.hero-blur-transitioning，见 components.css）：
+  /** 开一次模糊过渡窗口（.hero-blur-transitioning，见 styles/components/banner.css）：
    *  时长从 --dur-banner 现读（随动画速度档位），与内容卡片下移同源同缓动，
    *  保证模糊散尽与卡片落位同时完成（毫秒换算的 CSSOM 陷阱见 dur-banner.ts） */
   function smoothTransition(): void {
@@ -232,11 +233,7 @@ import { readDurBannerMs } from "../../utils/dur-banner";
     hooks.on("page:view", refresh);
     hooks.on("animation:in:end", refresh);
   };
-  if (window.swup?.hooks) {
-    bindSwupHooks();
-  } else {
-    document.addEventListener("swup:enable", bindSwupHooks, { once: true });
-  }
+  onSwupReady(bindSwupHooks);
 
   // 标题由隐藏变可见时（banner:visible：app.ts 的标题显现 / syncBannerOverlay、
   // banner-responsive 的滚动兜底都会派发）立即同步：标题 translateY 须按当前滚动

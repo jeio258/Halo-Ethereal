@@ -1,10 +1,13 @@
 // @ts-nocheck —— legacy 手写脚本迁入源码目录（保持 ES5 原样，不做类型改造）
 // Banner 多图轮播：切换动画（fade/slide）、指示点、停留定时器、预加载、屏幕外暂停。
-// 配置来自 #theme-config JSON（public/ 静态资产读不到 theme.config）；切换时长走 CSS
+// 配置来自 window.__themeConfig（Layout 注入）；切换时长走 CSS
 // transition（--dur-banner-transition 随动画档位注入），停留时长独立读
 // style.bannerStyle.carousel.dwellMs（不随档位）。移动端独立来源开启时双容器
 // （#banner / #banner-mobile）各自独立初始化；隐藏容器的 IntersectionObserver 自然
 // 暂停定时器，无需跨容器联动；首图 lazy 在容器被 CSS 显示后立即加载。
+// 预取固定 1 张且推迟到 requestIdleCallback（兜底 setTimeout），不占首帧 LCP 带宽。
+import { getThemeConfig } from "../../utils/theme-config";
+
 (function () {
   // 本脚本会被 SwupScriptsPlugin 在每次换页时克隆重执行，而 #banner 位于
   // Layout（Swup 容器外）跨页面持久——不守卫则每次换页叠加一套定时器链 +
@@ -18,21 +21,8 @@
   if (c1) containers.push(c1);
   if (c2) containers.push(c2);
 
-  // #theme-config JSON 解析（写/读 window.__themeConfig 缓存，与
-  // scripts/assets/_theme-config.ts 共享契约，避免重复 JSON.parse）
-  var cfg = null;
-  var cachedCfg = window.__themeConfig;
-  if (cachedCfg !== undefined) {
-    cfg = cachedCfg;
-  } else {
-    var configEl = document.getElementById("theme-config");
-    if (configEl) {
-      try {
-        cfg = JSON.parse(configEl.textContent || configEl.innerText);
-      } catch (e) {}
-      window.__themeConfig = cfg;
-    }
-  }
+  // 配置统一由 utils/theme-config.ts 读取（只读 window.__themeConfig）
+  var cfg = getThemeConfig();
   var bannerCfg =
     cfg && cfg.style && cfg.style.bannerStyle ? cfg.style.bannerStyle : null;
   var carouselCfg = bannerCfg && bannerCfg.carousel ? bannerCfg.carousel : {};
@@ -40,6 +30,10 @@
   var showDots = carouselCfg.dots !== false;
   var preloadCount = parseInt(carouselCfg.preloadCount, 10);
   if (isNaN(preloadCount) || preloadCount < 0) preloadCount = 1;
+  // 前端硬上限 1 张（后台 preloadCount 填更大也按 1 处理，0 保留「不预取」）：
+  // 轮播常配外链随机图（如 t.alcy.cc 一类接口），这类图不可缓存、体积不可控，
+  // 多预取 = 多下载；且与首帧 LCP 图同一时间窗发请求会直接抢带宽、抬升 LCP。
+  preloadCount = preloadCount > 0 ? 1 : 0;
 
   function initBannerCarousel(carousel) {
     // 单图/视频模式下 #banner 存在但无 .banner-slide，slides 为空即早退
@@ -211,8 +205,8 @@
         }
         // 预加载窗口跟随 index 滚动：其余幻灯片为 loading=lazy +
         // display:none（浏览器不下载），不及时预加载会在轮播切到
-        // 第 3+ 张时现场拉取导致空白
-        preload();
+        // 第 3+ 张时现场拉取导致空白。预取本身走空闲调度（见 schedulePreload）
+        schedulePreload();
         updateDots();
         start();
       }, dur + 50);
@@ -223,15 +217,51 @@
       go(index + 1);
     }
 
-    // 预加载当前图之后的 N 张：new Image 绕过 loading=lazy 直接入缓存。
+    // 预加载当前图之后的 N 张（N 恒为 1，见上方 preloadCount 硬上限）：new Image
+    // 绕过 loading=lazy 直接入缓存。
+    // 首帧让路：预取统一推迟到 requestIdleCallback（不支持则 setTimeout 1200ms），
+    // 首帧 / 当前正在显示的幻灯片本来就在 DOM 里（可能还在下载），跳过不重复预取——
+    // 否则会为同一 URL 再发一次请求，等于把 LCP 图挤到后面。
     // preloaded 去重：同一 src 只预加载一次，避免轮播切换时反复创建 Image 对象
     var preloaded = {};
+    var preloadScheduled = false;
+    var preloadHandle = null;
+    var idleSupported = typeof window.requestIdleCallback === "function";
+    var IDLE_PRELOAD_FALLBACK_MS = 1200;
+
+    // 空闲预取调度：同一窗口内只排一次（快速连点/换页不叠加定时器），
+    // 排队期间又发生切换也无需重排——runPreload 执行时按当时的 index 取图。
+    function schedulePreload() {
+      if (preloadCount <= 0 || preloadScheduled) return;
+      preloadScheduled = true;
+      preloadHandle = idleSupported
+        ? window.requestIdleCallback(runPreload, { timeout: 2000 }) // 兜底：空闲长期不来也必定执行
+        : setTimeout(runPreload, IDLE_PRELOAD_FALLBACK_MS);
+    }
+
+    // 隐藏/离屏时取消排队中的预取：不得在被要求「隐藏端不下载」时反而发起请求
+    function cancelPreload() {
+      if (!preloadScheduled) return;
+      if (idleSupported) window.cancelIdleCallback(preloadHandle);
+      else clearTimeout(preloadHandle);
+      preloadScheduled = false;
+      preloadHandle = null;
+    }
+
+    function runPreload() {
+      preloadScheduled = false;
+      preloadHandle = null;
+      preload();
+    }
 
     function preload() {
       if (preloadCount <= 0) return;
       for (var k = 1; k <= preloadCount; k++) {
         var s = slides[(index + k) % count];
-        if (!s || preloaded[s.src]) continue;
+        // 当前正在显示的一张（首帧或刚切过来的那张）已在 DOM/在途，跳过
+        if (!s || s === slides[index] || s.classList.contains("active"))
+          continue;
+        if (preloaded[s.src]) continue;
         preloaded[s.src] = true;
         var img = new Image();
         img.src = s.src;
@@ -243,12 +273,18 @@
     // 收到 visibilitychange，不加校验会在隐藏状态下启动定时器。
     function resume() {
       visible = true;
-      if (carousel.offsetParent !== null) start();
+      if (carousel.offsetParent !== null) {
+        // 回到视口后重新排队预取（pause 已取消排队中的那一张）
+        schedulePreload();
+        start();
+      }
     }
 
     function pause() {
       visible = false;
       stop();
+      // 离屏/隐藏时不得为下一张图发请求（隐藏端不下载），排队中的预取一并取消
+      cancelPreload();
     }
 
     document.addEventListener("visibilitychange", function () {
@@ -272,7 +308,7 @@
     // 初始预加载/计时以容器可见为前提（offsetParent 门控）：new Image 预加载会绕过
     // loading=lazy 直接下载、违反「隐藏端不下载」；激活后 IO → resume 启动。
     if (carousel.offsetParent !== null) {
-      preload();
+      schedulePreload();
       start();
     }
   }

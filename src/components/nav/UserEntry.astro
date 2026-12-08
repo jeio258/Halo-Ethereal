@@ -1,0 +1,67 @@
+---
+/**
+ * 用户入口（登录 / 账号）——方案对齐 Firedre 的 UserEntry：
+ * 前端探测登录态 → 未登录给「登录」入口（带 redirect_uri 回跳）→ 已登录给账号面板。
+ *
+ * 为什么必须前端探测：Halo 主题模板取不到请求级登录态（2.26 起 #httpServletRequest 不可用），
+ * 服务端渲染无法判断访客是否已登录；而 /apis/api.console.halo.run/v1alpha1/users/- 对
+ * 未登录请求返回 anonymousUser，可据此区分。
+ *
+ * 退出登录指向 Halo 自己的 /logout 确认页，主题层不复制会话销毁逻辑。
+ */
+---
+
+<div class="relative" data-user-entry>
+  <a
+    data-user-login
+    th:href="@{/login}"
+    class="btn-plain scale-animation hidden h-11 w-11 rounded-lg active:scale-90"
+    th:aria-label="#{nav.login}"
+    aria-label="Login"
+  >
+    <span class="icon-[mdi--account-circle-outline] text-[1.25rem]"></span>
+  </a>
+  <button
+    data-user-account
+    type="button"
+    class="btn-plain scale-animation hidden h-11 w-11 rounded-lg active:scale-90"
+    th:aria-label="#{nav.account}"
+    aria-label="Account"
+    aria-expanded="false"
+  >
+    <span class="icon-[mdi--account-circle] text-[1.25rem]"></span>
+  </button>
+  <div
+    data-user-panel
+    class="float-panel absolute right-0 top-[52px] z-50 hidden w-44 rounded-xl p-1.5"
+  >
+    <div
+      data-user-name
+      class="truncate px-3 py-2 text-xs text-black/50 dark:text-white/50"
+    ></div>
+    <a
+      data-user-profile
+      th:href="@{/uc}"
+      class="block rounded-lg px-3 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/10"
+      th:text="#{nav.userCenter}"
+    >
+      个人中心
+    </a>
+    <a
+      data-user-admin
+      th:href="@{/console}"
+      class="hidden rounded-lg px-3 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/10"
+      th:text="#{nav.admin}"
+    >
+      后台管理
+    </a>
+    <a
+      data-user-logout
+      th:href="@{/logout}"
+      class="block rounded-lg px-3 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/10"
+      th:text="#{nav.logout}"
+    >
+      退出登录
+    </a>
+  </div>
+</div>

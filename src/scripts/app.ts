@@ -7,7 +7,16 @@ import "../styles/variables.css";
 import "../styles/comment-widget.css";
 import "../styles/base.css";
 import "../styles/theme-transition.css";
-import "../styles/components.css";
+// 组件样式按页族拆分在 styles/components/ 下：这里只保留跨页必需的段
+// （基类、布局骨架、横幅、导航栏、目录、卡片悬浮/边框开关），页面与组件
+// 专属段由各自模块按需 import，随 Astro 打进该页的 CSS 产物。
+import "../styles/components/base.css";
+import "../styles/components/layout.css";
+import "../styles/components/banner.css";
+import "../styles/components/navbar.css";
+import "../styles/components/toc.css";
+import "../styles/components/surfaces.css";
+import "../styles/components/filters.css";
 import "../styles/markdown.css";
 import "../styles/transition.css";
 import "../styles/speed.css";
@@ -53,6 +62,7 @@ import {
   initPhotosGallery,
   destroyAll,
 } from "../utils/content-media";
+import { onSwupReady } from "../utils/swup-hooks";
 
 // ── 自定义滚动条（懒加载，等入场动画结束后初始化） ──
 let scrollbarInitialized = false;
@@ -959,11 +969,7 @@ init();
 void initContentLightbox();
 void initPhotosGallery();
 
-if (window?.swup?.hooks) {
-  setupSwup();
-} else {
-  document.addEventListener("swup:enable", setupSwup);
-}
+onSwupReady(setupSwup);
 
 scrollFunction();
 initExternalLinkRedirect();

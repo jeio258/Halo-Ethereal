@@ -2,7 +2,7 @@
 // 故与其它资产脚本一样跳过类型检查。
 // 经典浏览器脚本（SwupScriptsPlugin 换页重执行，data-copy-bound 幂等）：瞬间卡片复制链接
 // 按钮（.moment-copy-btn）。契约：目标地址由 data-copy-path（Thymeleaf 生成的相对路径）
-// 在点击时解析为绝对地址，不依赖站点域名变量；反馈为按钮加 .is-copied（components.css，
+// 在点击时解析为绝对地址，不依赖站点域名变量；反馈为按钮加 .is-copied（styles/components/moment.css，
 // 1.5s 后移除）。
 (function () {
   function fallbackCopy(text: string): boolean {

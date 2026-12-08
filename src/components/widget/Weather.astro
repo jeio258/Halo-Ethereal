@@ -1,20 +1,38 @@
 ---
+// 时间天气小组件（对标 moesora「时间天气」）：天气大字置顶（图标 + 大温度 / 状况 + 城市）
+// + 底部虚线时间行（秒级时钟 HH:MM:SS + M月D日 周X），可选「精确定位」GPS 按钮。
+// - 天气数据双链路：① tencent_key 已配置 → 腾讯链路（JSONP：IP 定位→adcode→实况，
+//   更贴近国内天气口径；失败/限流自动回退免 Key 兜底）；② tencent_key 留空（默认）→
+//   免 Key 的 open-meteo 链路（城市名 geocode → 经纬度 → current 实况），城市留空时按
+//   访客 IP 定位（api.ip.sb → ipwho.is 双源兜底），GPS 按钮走浏览器定位 +
+//   bigdatacloud 反地理编码（localStorage 缓存 7 天，避免每次访问重复弹窗）
+// - 配置单一来源：只读 Layout.astro 输出的 #theme-config JSON（与
+//   src/utils/theme-config.ts 共用 window.__themeConfig 缓存），不再往 data-* 写第二份
+// - 请求走 Layout 注入的共享请求层（__etherealHttp，单次 8s 超时 + 非 2xx 判失败）：
+//   任一外部接口挂住都必须落到失败态，不允许停在「获取中…」
+// - 缓存带配置指纹：城市 / 定位开关 / 是否配 Key 变化即失效，改完配置不必等 30 分钟
+// - 隐私：GPS 缓存只留 3 位小数坐标（≈110m）与城市名，按钮在已缓存时变「清除定位」，
+//   同一位置提供清除入口，不新增控件
+// - 双实例同步：任一实例拿到实况（或清除定位）后广播，其余实例直接复用，
+//   避免「点了定位只有左栏更新、右栏仍是旧城市」
+// - 星期/月份文案复用 widget.calendar.* 词条（与站点日历单一来源）；日期行的单位、
+//   语序与分隔符由 widget.weather.dateFormat 词条决定，不在代码里写死中文语序
+// - 实例作用域取法同其他小组件，双实例各自一份时钟（card.__wxTimer 去重，元素离 DOM 自停）
 import WidgetLayout from "./WidgetLayout.astro";
 
 interface Props {
   class?: string;
 }
-
 const className = Astro.props.class;
 ---
 
 <WidgetLayout
-  name="天气"
+  name="时间天气"
   nameKey="widget.weather.title"
   id="weather"
   class={className}
 >
-  {/* 隐藏的图标元素，供 Tailwind 构建时检测生成 CSS */}
+  {/* 隐藏的图标元素，供 Tailwind 构建时检测生成 CSS（WMO 映射用到的 mdi 图标全部在此登记） */}
   <div class="hidden">
     <span class="icon-[mdi--loading]"></span>
     <span class="icon-[mdi--weather-sunny]"></span>
@@ -25,450 +43,780 @@ const className = Astro.props.class;
     <span class="icon-[mdi--weather-lightning-rainy]"></span>
     <span class="icon-[mdi--weather-snowy]"></span>
     <span class="icon-[mdi--weather-snowy-heavy]"></span>
-    <span class="icon-[mdi--weather-snowy-rainy]"></span>
     <span class="icon-[mdi--weather-fog]"></span>
-    <span class="icon-[mdi--weather-dust]"></span>
     <span class="icon-[mdi--weather-night]"></span>
-    <span class="icon-[mdi--weather-night-partly-cloudy]"></span>
     <span class="icon-[mdi--map-marker]"></span>
-    <span class="icon-[mdi--cloud-off-outline]"></span>
-    <span class="icon-[mdi--key-variant]"></span>
   </div>
 
-  <div id="weather-content" class="px-3 py-1">
-    <div class="flex items-center justify-center gap-2 text-neutral-400 text-sm">
-      <span class="icon-[mdi--loading] animate-spin text-base"></span>
-      <span th:text="#{widget.weather.loading}">加载中...</span>
+  {/* 配置不落在 HTML 属性上：脚本直接读 #theme-config（单一来源，见脚本注释） */}
+  <div class="wx-card px-3 py-1">
+    <!-- 天气主区：大图标 + 大温度 / 状况 + 城市 -->
+    <div class="flex items-center gap-3.5 px-0.5 pb-2 pt-1">
+      <span
+        data-role="icon"
+        class="flex h-[50px] w-[50px] flex-none items-center justify-center text-(--primary)"
+      >
+        <span class="icon-[mdi--loading] animate-spin text-4xl"></span>
+      </span>
+      <div class="min-w-0 flex-1">
+        <div
+          data-role="temp"
+          class="text-3xl font-extrabold leading-none tabular-nums text-neutral-900 dark:text-neutral-100"
+        >
+          --°
+        </div>
+        <div class="mt-1 flex items-center gap-2 text-[13px]">
+          <span
+            data-role="cond"
+            class="font-semibold text-neutral-700 dark:text-neutral-300"
+            th:text="#{widget.weather.fetching}"
+          >
+            获取中…
+          </span>
+          <span class="inline-flex min-w-0 items-center gap-1 overflow-hidden">
+            <span class="icon-[mdi--map-marker] shrink-0 text-xs text-(--primary)"></span>
+            <span
+              data-role="city"
+              class="truncate text-neutral-500 dark:text-neutral-400"
+            >
+              --
+            </span>
+          </span>
+        </div>
+        <div
+          data-role="aux"
+          class="mt-1 text-xs text-neutral-400 dark:text-neutral-500"
+        ></div>
+      </div>
     </div>
+
+    <!-- 时间行：虚线分隔 + 秒级时钟 / 日期（脚本填充） -->
+    <div class="flex items-baseline justify-between gap-2 border-t border-dashed border-neutral-200 pt-2.5 dark:border-neutral-700">
+      <span
+        data-role="time"
+        class="text-[17px] font-bold tabular-nums text-neutral-900 dark:text-neutral-100"
+      >
+        --:--:--
+      </span>
+      <span
+        data-role="date"
+        class="text-xs text-neutral-500 dark:text-neutral-400"
+      >
+        ----
+      </span>
+    </div>
+
+    <!-- GPS 精确定位按钮：后台 gps 开关开启才渲染，城市留空时客户端显示 -->
+    <button
+      type="button"
+      data-role="gps"
+      th:if="${theme.config?.sidebar?.weather?.gps == true}"
+      class="mx-auto mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 text-xs text-(--primary) transition-colors hover:bg-(--btn-plain-bg-hover) dark:border-neutral-700"
+      style="display: none"
+    >
+      <span class="icon-[mdi--map-marker] text-xs"></span>
+      <span data-role="gpstext" th:text="#{widget.weather.gps}">
+        使用精确定位
+      </span>
+    </button>
   </div>
 </WidgetLayout>
 
 <script is:inline>
   (function () {
-    // 实例作用域：脚本 is:inline、每个实例各跑一份，重复配置（左栏 + 移动端列表）时必须只
-    // 操作自己这份——用 currentScript 取所属实例容器，勿用 getElementById（永远命中第一个实例）。
+    // 实例作用域：脚本 is:inline、每实例各跑一份，重复配置（左栏 + 右栏、桌面 + 移动端列表）
+    // 时只操作本实例——currentScript 取本实例所在条目容器再查元素，
+    // 否则永远命中文档第一个实例，重复的那份是空壳。
     var widgetRoot =
       (document.currentScript && document.currentScript.parentElement) ||
       document;
+    var card = widgetRoot.querySelector(".wx-card");
+    if (!card) return;
 
-    var CACHE_KEY = "weather_cache";
-    var CACHE_TTL = 1 * 60 * 60 * 1000; // 天气缓存 1 小时
-    var IP_CACHE_KEY = "weather_ip_cache";
-    var IP_CACHE_TTL = 4 * 60 * 60 * 1000; // IP 定位缓存 4 小时
-    var REQUEST_GAP = 300; // 请求间隔 300ms（QPS=5 足够）
-    var API_BASE = "https://apis.map.qq.com/ws";
-
-    // 客户端 i18n：复用 Layout.astro 注入的全局助手（缺失时退化为回退文案）
-    var t =
-      window.__etherealI18n ||
-      function (_key, fb) {
-        return fb;
-      };
-
-    var weatherIconMap = {
-      晴天: "mdi--weather-sunny",
-      多云: "mdi--weather-cloudy",
-      阴: "mdi--weather-cloudy-alert",
-      阵雨: "mdi--weather-rainy",
-      雷阵雨: "mdi--weather-lightning-rainy",
-      雷阵雨伴有冰雹: "mdi--weather-lightning-rainy",
-      雨夹雪: "mdi--weather-snowy-rainy",
-      小雨: "mdi--weather-rainy",
-      中雨: "mdi--weather-rainy",
-      大雨: "mdi--weather-pouring",
-      暴雨: "mdi--weather-pouring",
-      大暴雨: "mdi--weather-pouring",
-      特大暴雨: "mdi--weather-pouring",
-      阵雪: "mdi--weather-snowy",
-      小雪: "mdi--weather-snowy",
-      中雪: "mdi--weather-snowy",
-      大雪: "mdi--weather-snowy-heavy",
-      暴雪: "mdi--weather-snowy-heavy",
-      雾: "mdi--weather-fog",
-      冻雨: "mdi--weather-snowy-rainy",
-      沙尘暴: "mdi--weather-dust",
-      浮尘: "mdi--weather-dust",
-      扬沙: "mdi--weather-dust",
-      强沙尘暴: "mdi--weather-dust",
-      小到中雨: "mdi--weather-rainy",
-      中到大雨: "mdi--weather-rainy",
-      大到暴雨: "mdi--weather-pouring",
-      暴雨到大暴雨: "mdi--weather-pouring",
-      大暴雨到特大暴雨: "mdi--weather-pouring",
-      小到中雪: "mdi--weather-snowy",
-      中到大雪: "mdi--weather-snowy-heavy",
-      大到暴雪: "mdi--weather-snowy-heavy",
-      浓雾: "mdi--weather-fog",
-      霾: "mdi--weather-fog",
-      中度霾: "mdi--weather-fog",
-      重度霾: "mdi--weather-fog",
-      严重霾: "mdi--weather-fog",
-    };
-
-    var nightIconMap = {
-      晴天: "mdi--weather-night",
-      多云: "mdi--weather-night-partly-cloudy",
-    };
-
-    function getWeatherIcon(weather) {
-      var isNight = new Date().getHours() >= 18 || new Date().getHours() < 6;
-      if (isNight && weather in nightIconMap) return nightIconMap[weather];
-      return weatherIconMap[weather] || "mdi--weather-cloudy";
-    }
-
-    function getConfig() {
-      try {
-        var el = document.getElementById("theme-config");
-        if (!el || !el.textContent) return null;
-        return JSON.parse(el.textContent);
-      } catch (e) {
-        return null;
+    // i18n 取词：Layout.astro 在 head 无条件注入 window.__t（唯一取词实现）
+    var t = window.__t;
+    var langTag = (
+      window.__etherealLangTag ||
+      function () {
+        return "en";
       }
-    }
+    )(document.documentElement.lang);
 
-    function getCachedWeather() {
-      try {
-        var cached = sessionStorage.getItem(CACHE_KEY);
-        if (!cached) return null;
-        var data = JSON.parse(cached);
-        if (Date.now() - data.timestamp > CACHE_TTL) {
-          sessionStorage.removeItem(CACHE_KEY);
-          return null;
-        }
-        return data;
-      } catch (e) {
-        return null;
-      }
-    }
+    var elIcon = card.querySelector('[data-role="icon"]');
+    var elTemp = card.querySelector('[data-role="temp"]');
+    var elCond = card.querySelector('[data-role="cond"]');
+    var elCity = card.querySelector('[data-role="city"]');
+    var elAux = card.querySelector('[data-role="aux"]');
+    var elTime = card.querySelector('[data-role="time"]');
+    var elDate = card.querySelector('[data-role="date"]');
+    var gpsBtn = card.querySelector('[data-role="gps"]');
+    var gpsTxt = gpsBtn ? gpsBtn.querySelector('[data-role="gpstext"]') : null;
 
-    function setCachedWeather(data) {
-      try {
-        sessionStorage.setItem(
-          CACHE_KEY,
-          JSON.stringify({ data: data, timestamp: Date.now() }),
-        );
-      } catch (e) {}
-    }
+    // ---- 后台配置：单一来源 ----
+    // Layout.astro 在 head 注入 window.__themeConfig（全站唯一配置入口），这里直接读；
+    // 不再自己 parse DOM，也不再把 city / tencent_key 冗余写进 data-*。
+    var themeCfg = window.__themeConfig || {};
+    var weatherCfg = (themeCfg.sidebar && themeCfg.sidebar.weather) || {};
+    // 城市名（留空=按 IP / GPS 定位）。该键在 2.2.0 及以前叫 default_city，
+    // 现已统一为 city；不再保留旧键回退分支，升级后需在后台重填（settings.yaml 已注明）
+    var cityName = String(weatherCfg.city || "").trim();
+    // 腾讯 Key（留空=免 Key 链路）
+    var tencentKey = String(weatherCfg.tencent_key || "").trim();
+    // 实例标识：同页可能有多份实例（左栏 / 右栏 / 移动端列表），广播时用它排除自己
+    var instanceId = "wx-" + Math.random().toString(36).slice(2, 10);
 
-    function getCachedAdcode() {
+    // ---- 常量 ----
+    // 免 Key 链路（open-meteo / IP 定位）
+    var URL_FORECAST = "https://api.open-meteo.com/v1/forecast";
+    var URL_GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";
+    var URL_REVERSE =
+      "https://api.bigdatacloud.net/data/reverse-geocode-client";
+    // 缓存 key 带版本后缀：条目结构变了就换 key，旧条目在上线后首访时清掉，
+    // 不写「兼容新旧两种结构」的读取分支（那等于长期留一份死代码）
+    var WX_CACHE_KEY = "weather_cache_v2"; // sessionStorage，会话级
+    var WX_CACHE_TTL = 30 * 60 * 1000;
+    var WX_CACHE_LEGACY = "weather_cache"; // 旧 key，仅用于清理
+    var GPS_KEY = "weather_gps_cache_v2"; // localStorage，7 天避免重复弹窗
+    var GPS_LEGACY = "weather_gps_cache"; // 旧 key，仅用于清理
+    var GPS_TTL = 7 * 24 * 3600 * 1000;
+    var GPS_COORD_SCALE = 1000; // 坐标保留 3 位小数（≈110m）：够定位城市，不长期存精确坐标
+    var CLOCK_TICK = 1000;
+    var GPS_TIMEOUT = 10000;
+    var GPS_MAX_AGE = 600000;
+    var GPS_HINT_RESET = 2500;
+    // 跨实例同步事件名（同页多份实例共用）
+    var WEATHER_EVT = "ethereal:weather";
+    // 腾讯链路（tencent_key 已配置时优先）：JSONP 通道与 IP 缓存由 Layout 注入的
+    // __etherealTencent 提供，与欢迎弹窗共用同一份实现与同一个 sessionStorage key
+    var tencent = window.__etherealTencent || null;
+
+    // ---- 请求层：复用 Layout 注入的共享实现 ----
+    // 超时、非 2xx 判定、JSON 解析这些规则只允许存在一份（见 Layout 的 __etherealHttp），
+    // 本组件只留别名，避免天气/欢迎弹窗各写一套策略而彼此漂移。
+    var fetchJson = window.__etherealHttp.json;
+
+    // ---- 缓存读写（三处同构，统一走 readStore / writeStore）----
+    // ttl 为 0 表示不校验时间；过期项顺手清掉，避免 sessionStorage 里堆无效条目。
+    function readStore(store, key, ttl) {
       try {
-        var raw = sessionStorage.getItem(IP_CACHE_KEY);
+        var raw = store.getItem(key);
         if (!raw) return null;
-        var d = JSON.parse(raw);
-        if (Date.now() - d.t > IP_CACHE_TTL) {
-          sessionStorage.removeItem(IP_CACHE_KEY);
+        var o = JSON.parse(raw);
+        if (ttl && Date.now() - o.t > ttl) {
+          store.removeItem(key);
           return null;
         }
-        return d.adcode;
+        return o;
       } catch (e) {
         return null;
       }
     }
-
-    // 缓存写入：除 adcode 外同时保存完整 ad_info（国家/省/市/区县），
-    // 供欢迎弹窗等复用定位文本，避免同会话重复请求腾讯 IP 接口（兼容旧格式，无 ad_info 亦可）
-    function setCachedAdcode(adcode, ad_info) {
+    function writeStore(store, key, value) {
       try {
-        sessionStorage.setItem(
-          IP_CACHE_KEY,
-          JSON.stringify({
-            adcode: adcode,
-            ad_info: ad_info || null,
-            t: Date.now(),
-          }),
+        store.setItem(key, JSON.stringify(value));
+      } catch (e) {}
+    }
+    function getCache() {
+      var o = readStore(sessionStorage, WX_CACHE_KEY, WX_CACHE_TTL);
+      if (!o) return null;
+      // 指纹不符（后台改过城市 / 定位开关 / Key）或结构不符（code 缺失）都按无缓存处理
+      if (o.sig !== cacheSig() || !o.data || o.data.code === undefined) {
+        sessionStorage.removeItem(WX_CACHE_KEY);
+        return null;
+      }
+      return o.data;
+    }
+    function setCache(d) {
+      writeStore(sessionStorage, WX_CACHE_KEY, {
+        data: d,
+        sig: cacheSig(),
+        t: Date.now(),
+      });
+    }
+    // 缓存指纹：城市 / 定位开关 / 是否配 Key 任一变化都算换了一套数据源，
+    // 旧缓存立即失效——否则后台改完配置，前台最长 30 分钟还在显示上一个城市的天气
+    function cacheSig() {
+      return (
+        (cityName || "-") +
+        "|" +
+        (weatherCfg.gps === true ? "gps" : "nogps") +
+        "|" +
+        (tencentKey ? "key" : "nokey")
+      );
+    }
+    function getGpsCache() {
+      var o = readStore(localStorage, GPS_KEY, GPS_TTL);
+      return o && o.lat != null && o.lon != null ? o : null;
+    }
+    function setGpsCache(lat, lon, name) {
+      writeStore(localStorage, GPS_KEY, {
+        lat: roundCoord(lat),
+        lon: roundCoord(lon),
+        name: name,
+        t: Date.now(),
+      });
+    }
+    function clearGpsCache() {
+      try {
+        localStorage.removeItem(GPS_KEY);
+      } catch (e) {}
+    }
+    // 位置精度按「定位到城市」取舍：只留 3 位小数（≈110m），不把访客精确坐标
+    // 长期存在 localStorage；清除入口见 GPS 按钮的「清除定位」态
+    function roundCoord(v) {
+      var n = Number(v);
+      return isFinite(n)
+        ? Math.round(n * GPS_COORD_SCALE) / GPS_COORD_SCALE
+        : null;
+    }
+    // 旧版条目（旧 key、旧结构）首访清理，避免残留占位
+    function purgeLegacyStore() {
+      try {
+        sessionStorage.removeItem(WX_CACHE_LEGACY);
+        localStorage.removeItem(GPS_LEGACY);
+      } catch (e) {}
+    }
+    purgeLegacyStore();
+
+    // ---- 天气发布：本实例 + 其余实例 ----
+    // 所有链路拿到实况后都走这里：写缓存 → 本实例渲染 → 广播。
+    // 广播带 src，其余实例听消息直接渲染同一份数据（不再重复发请求），
+    // 否则同页双实例会各拉一次，且用户点定位后只有点击的那个实例更新。
+    function publishWeather(w) {
+      setCache(w);
+      render(w);
+      try {
+        window.dispatchEvent(
+          new CustomEvent(WEATHER_EVT, { detail: { src: instanceId, w: w } }),
         );
       } catch (e) {}
     }
-
-    function delay(ms) {
-      return new Promise(function (r) {
-        setTimeout(r, ms);
-      });
-    }
-
-    function renderWeather(result) {
-      var container = widgetRoot.querySelector("#weather-content");
-      var rt = result && result.realtime && result.realtime[0];
-      if (!container || !rt) {
-        renderError();
+    // 收到其它实例的消息：有实况就直接渲染；清除定位消息只同步按钮态并回到 IP 定位
+    // 监听器挂在 card 上并先解绑：脚本可能被 SwupScriptsPlugin 重执行，
+    // 不先去重就会一个实例孴生多个监听器（同一次广播反复渲染）
+    if (card.__wxOnWeather)
+      window.removeEventListener(WEATHER_EVT, card.__wxOnWeather);
+    card.__wxOnWeather = function (e) {
+      var d = e && e.detail;
+      if (!d || d.src === instanceId) return;
+      if (d.w) {
+        setCache(d.w);
+        render(d.w);
+        // 实况广播同时意味着「定位缓存」状态可能刚变化（另一实例点了定位），
+        // 按钮文案必须跟着同步，否则同页两份实例会出现一个「使用精确定位」、
+        // 一个「清除定位」的错位状态
+        syncGpsLabel();
         return;
       }
-      var info = rt.infos || {};
-      var city = rt.district || rt.city || rt.province || "";
-      var icon = getWeatherIcon(info.weather);
-
-      container.innerHTML = "";
-
-      var root = document.createElement("div");
-      root.className = "flex flex-col gap-3 px-1";
-
-      // ── 第一行：城市 + 天气描述 ──
-      var row1 = document.createElement("div");
-      row1.className = "flex items-center justify-between";
-
-      var left1 = document.createElement("div");
-      left1.className = "flex items-center gap-1.5";
-
-      var pin = document.createElement("span");
-      pin.className = "icon-[mdi--map-marker] text-sm text-(--primary)";
-      left1.appendChild(pin);
-
-      var citySpan = document.createElement("span");
-      citySpan.className =
-        "text-sm font-medium text-neutral-700 dark:text-neutral-300";
-      citySpan.textContent = city;
-      left1.appendChild(citySpan);
-
-      var timeSpan = document.createElement("span");
-      timeSpan.className =
-        "text-[10px] text-neutral-400 dark:text-neutral-500 ml-1";
-      timeSpan.textContent =
-        formatTime(result._updated || Date.now()) +
-        t("widget.weather.updated", "更新");
-      left1.appendChild(timeSpan);
-
-      row1.appendChild(left1);
-
-      var weatherSpan = document.createElement("span");
-      weatherSpan.className = "text-xs text-neutral-400";
-      weatherSpan.textContent = info.weather || "";
-      row1.appendChild(weatherSpan);
-
-      root.appendChild(row1);
-
-      // ── 第二行：温度 + 风力湿度 ──
-      var row2 = document.createElement("div");
-      row2.className = "flex items-center justify-between";
-
-      var left2 = document.createElement("div");
-      left2.className = "flex items-center gap-3";
-
-      var iconSpan = document.createElement("span");
-      iconSpan.className = "icon-[" + icon + "] text-4xl text-(--primary)";
-      left2.appendChild(iconSpan);
-
-      var tempSpan = document.createElement("span");
-      tempSpan.className =
-        "text-3xl font-bold text-neutral-900 dark:text-neutral-100 leading-none";
-      tempSpan.appendChild(document.createTextNode(info.temperature || "--"));
-
-      var unit = document.createElement("span");
-      unit.className = "text-lg font-normal";
-      unit.textContent = "°C";
-      tempSpan.appendChild(unit);
-      left2.appendChild(tempSpan);
-      row2.appendChild(left2);
-
-      var right2 = document.createElement("div");
-      right2.className =
-        "flex flex-col items-end gap-0.5 text-xs text-neutral-500 dark:text-neutral-400";
-
-      var windSpan = document.createElement("span");
-      windSpan.textContent =
-        (info.wind_direction || "") +
-        " " +
-        (info.wind_power_v2 || info.wind_power || "");
-      right2.appendChild(windSpan);
-
-      var humSpan = document.createElement("span");
-      humSpan.textContent =
-        t("widget.weather.humidity", "湿度") +
-        " " +
-        (info.humidity || "--") +
-        "%";
-      right2.appendChild(humSpan);
-
-      row2.appendChild(right2);
-      root.appendChild(row2);
-
-      container.appendChild(root);
+      syncGpsLabel();
+      if (!cityName) ipLocate();
+    };
+    window.addEventListener(WEATHER_EVT, card.__wxOnWeather);
+    function getCachedAdcode() {
+      var o = tencent ? tencent.readIp() : null;
+      return o && o.adcode ? o.adcode : null;
     }
 
-    function formatTime(ts) {
-      var d = new Date(ts);
-      var h = d.getHours();
-      var m = d.getMinutes();
-      return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+    // ---- 秒级时钟 ----
+    // 星期与月份名走 widget.calendar.*，与站点日历同源；日期行的语序由
+    // widget.weather.dateFormat 决定，避免把中文语序写死在代码里。
+    var WEEK_KEYS = [
+      "sunday",
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+    ];
+    var MONTH_KEYS = [
+      "january",
+      "february",
+      "march",
+      "april",
+      "may",
+      "june",
+      "july",
+      "august",
+      "september",
+      "october",
+      "november",
+      "december",
+    ];
+    var WEEK_FB = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    var MONTH_FB = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
+    var WEEK = WEEK_KEYS.map(function (k, i) {
+      return t("widget.calendar." + k, WEEK_FB[i]);
+    });
+    var MONTH = MONTH_KEYS.map(function (k, i) {
+      return t("widget.calendar." + k, MONTH_FB[i]);
+    });
+    var cjk = /^zh/i.test(langTag);
+
+    function pad(n) {
+      return n < 10 ? "0" + n : "" + n;
+    }
+    // 日期行的单位、顺序与分隔符全部由 widget.weather.dateFormat 决定
+    // （zh 为「{0}月{1}日 周{2}」，其他语言为「{0} {1}, {2}」），
+    // 语序差异靠词条重排而非代码分支；{0} 在 zh 下是数字、其他语言是月份全名。
+    function formatDate(d) {
+      var m = d.getMonth();
+      return t("widget.weather.dateFormat", "{0} {1}, {2}")
+        .replace("{0}", cjk ? String(m + 1) : MONTH[m])
+        .replace("{1}", String(d.getDate()))
+        .replace("{2}", WEEK[d.getDay()]);
     }
 
-    function renderError(msg) {
-      var container = widgetRoot.querySelector("#weather-content");
-      if (!container) return;
-      container.innerHTML = "";
-
-      var wrapper = document.createElement("div");
-      wrapper.className =
-        "flex flex-col items-center justify-center gap-1 text-neutral-400 text-sm px-3 py-1";
-
-      var row = document.createElement("div");
-      row.className = "flex items-center gap-2";
-
-      var cloudIcon = document.createElement("span");
-      cloudIcon.className = "icon-[mdi--cloud-off-outline] text-base";
-      row.appendChild(cloudIcon);
-
-      var label = document.createElement("span");
-      label.textContent = t("widget.weather.error", "天气加载失败");
-      row.appendChild(label);
-
-      wrapper.appendChild(row);
-
-      if (msg) {
-        var detail = document.createElement("span");
-        detail.className = "text-xs mt-1 block text-center";
-        detail.textContent = msg;
-        wrapper.appendChild(detail);
+    // 定时器挂在 card 上：脚本可能被 SwupScriptsPlugin 重执行，先清旧表防双表；
+    // 元素离开 DOM（侧栏重建）时自停，不泄漏
+    function tickClock() {
+      if (!document.body.contains(card)) {
+        if (card.__wxTimer) clearInterval(card.__wxTimer);
+        return;
       }
+      var d = new Date();
+      if (elTime)
+        elTime.textContent =
+          pad(d.getHours()) +
+          ":" +
+          pad(d.getMinutes()) +
+          ":" +
+          pad(d.getSeconds());
+      if (elDate) elDate.textContent = formatDate(d);
+    }
+    // 时钟只在页面可见时走秒：后台标签每秒改 DOM 没有意义（移动端还烧电）。
+    // 监听器挂 card 并先解绑，避免 SwupScriptsPlugin 重执行时叠出多个监听器。
+    function stopClock() {
+      if (card.__wxTimer) {
+        clearInterval(card.__wxTimer);
+        card.__wxTimer = null;
+      }
+    }
+    function onVisibility() {
+      if (document.hidden) stopClock();
+      else startClock();
+    }
+    function startClock() {
+      stopClock();
+      tickClock();
+      card.__wxTimer = setInterval(tickClock, CLOCK_TICK);
+    }
+    startClock();
+    if (card.__wxOnVis)
+      document.removeEventListener("visibilitychange", card.__wxOnVis);
+    card.__wxOnVis = onVisibility;
+    document.addEventListener("visibilitychange", card.__wxOnVis);
 
-      container.appendChild(wrapper);
+    // ---- 天气：WMO 码 → 状况词条 / 图标 ----
+    // 51-57 毛毛雨 / 61-67 雨 / 71-77 雪 / 80-82 阵雨 / 95+ 雷雨
+    function wmoCondKey(code) {
+      code = +code;
+      if (code === 0) return "widget.weather.condSunny";
+      if (code === 1) return "widget.weather.condPartlyCloudy";
+      if (code === 2) return "widget.weather.condCloudy";
+      if (code === 3) return "widget.weather.condOvercast";
+      if (code === 45 || code === 48) return "widget.weather.condFog";
+      if (code >= 51 && code <= 57) return "widget.weather.condDrizzle";
+      if (code >= 61 && code <= 67) return "widget.weather.condRain";
+      if (code >= 71 && code <= 77) return "widget.weather.condSnow";
+      if (code >= 80 && code <= 82) return "widget.weather.condShowerRain";
+      if (code === 85 || code === 86) return "widget.weather.condSnow";
+      if (code >= 95) return "widget.weather.condThunder";
+      return "widget.weather.condCloudy";
+    }
+    // 英文兜底只在 i18n 助手缺失时才会用到（t() 的 fb 参数），
+    // 与 i18n 里的英文词条同源，不再单独维护第二份语义。
+    function condFallback(key) {
+      var fb = {
+        "widget.weather.condSunny": "Sunny",
+        "widget.weather.condPartlyCloudy": "Partly cloudy",
+        "widget.weather.condCloudy": "Cloudy",
+        "widget.weather.condOvercast": "Overcast",
+        "widget.weather.condFog": "Fog",
+        "widget.weather.condDrizzle": "Drizzle",
+        "widget.weather.condRain": "Rain",
+        "widget.weather.condShowerRain": "Showers",
+        "widget.weather.condSnow": "Snow",
+        "widget.weather.condThunder": "Thunderstorm",
+      };
+      return fb[key] || fb["widget.weather.condCloudy"];
+    }
+    function wmoIcon(code, day) {
+      code = +code;
+      if (code === 0) return day ? "mdi--weather-sunny" : "mdi--weather-night";
+      if (code === 1 || code === 2) return "mdi--weather-cloudy";
+      if (code === 3) return "mdi--weather-cloudy-alert";
+      if (code === 45 || code === 48) return "mdi--weather-fog";
+      if (code >= 51 && code <= 64) return "mdi--weather-rainy";
+      if ((code >= 65 && code <= 67) || (code >= 80 && code <= 82))
+        return "mdi--weather-pouring";
+      if (code >= 71 && code <= 73) return "mdi--weather-snowy";
+      if (code === 74 || code === 77 || code === 85 || code === 86)
+        return "mdi--weather-snowy-heavy";
+      if (code >= 95) return "mdi--weather-lightning-rainy";
+      return "mdi--weather-cloudy";
     }
 
-    function showErrorKey() {
-      var container = widgetRoot.querySelector("#weather-content");
-      if (!container) return;
-      container.innerHTML = "";
+    // ---- 渲染 ----
+    // 两条链路（open-meteo / 腾讯）统一先归一成 weather 对象再进这里，
+    // 不再各写一份渲染逻辑；链路特有的补充文案由调用方通过 aux 覆盖。
+    var TEMP_CLS =
+      "text-3xl font-extrabold leading-none tabular-nums text-neutral-900 dark:text-neutral-100";
+    var TEMP_CLS_FAIL =
+      "text-2xl font-extrabold leading-none tabular-nums text-neutral-400 dark:text-neutral-500";
 
-      var wrapper = document.createElement("div");
-      wrapper.className =
-        "flex items-center justify-center gap-2 text-neutral-400 text-sm px-3 py-1";
-
-      var keyIcon = document.createElement("span");
-      keyIcon.className = "icon-[mdi--key-variant] text-base";
-      wrapper.appendChild(keyIcon);
-
-      var label = document.createElement("span");
-      label.textContent = t("widget.weather.noKey", "请配置腾讯地图 Key");
-      wrapper.appendChild(label);
-
-      container.appendChild(wrapper);
+    function render(w) {
+      if (elIcon)
+        elIcon.innerHTML =
+          '<span class="icon-[' +
+          wmoIcon(w.code, w.day) +
+          '] text-4xl"></span>';
+      if (elTemp) {
+        elTemp.textContent = Math.round(w.temp) + "°";
+        elTemp.className = TEMP_CLS;
+      }
+      if (elCond) {
+        var key = wmoCondKey(w.code);
+        elCond.textContent = t(key, condFallback(key));
+      }
+      if (elCity) elCity.textContent = w.name || "--";
+      if (elAux)
+        // auxText 由链路自带（腾讯风向/风力口径与 open-meteo 不同），
+        // 没有就按统一口径拼，避免广播给其它实例时丢字段
+        elAux.textContent = w.auxText
+          ? w.auxText
+          : t("widget.weather.wind", "风") +
+            " " +
+            Math.round(w.wind || 0) +
+            " km/h · " +
+            t("widget.weather.humidity", "湿度") +
+            " " +
+            Math.round(w.hum || 0) +
+            "%";
     }
 
-    var _cbIdx = 0;
-    function jsonp(url) {
-      return new Promise(function (resolve, reject) {
-        var cbName = "__tencent_cb_" + ++_cbIdx;
-        var sep = url.indexOf("?") === -1 ? "?" : "&";
-        var script = document.createElement("script");
-        script.src = url + sep + "callback=" + cbName;
-        script.onerror = function () {
-          reject(new Error("JSONP request failed"));
-          cleanup();
-        };
-        var timer = setTimeout(function () {
-          reject(new Error("JSONP timeout"));
-          cleanup();
-        }, 10000);
-        function cleanup() {
-          clearTimeout(timer);
+    // 失败态：城市保留后台配置值（IP/GPS 失败时也至少显示配置的城市名），其余清空
+    function fail(msg) {
+      if (elIcon)
+        elIcon.innerHTML =
+          '<span class="icon-[mdi--weather-cloudy] text-3xl"></span>';
+      if (elTemp) {
+        elTemp.textContent = "--°";
+        elTemp.className = TEMP_CLS_FAIL;
+      }
+      if (elCond)
+        elCond.textContent = msg || t("widget.weather.error", "天气加载失败");
+      if (elCity) elCity.textContent = cityName || "--";
+      if (elAux) elAux.textContent = "";
+    }
+
+    // ---- 免 Key 链路：城市名 geocode → 实况 / GPS 缓存 / IP 定位 ----
+    function fetchWx(lat, lon, name) {
+      fetchJson(
+        URL_FORECAST +
+          "?latitude=" +
+          lat +
+          "&longitude=" +
+          lon +
+          "&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m,is_day&timezone=auto",
+      )
+        .then(function (j) {
+          var c = j && j.current;
+          if (!c) return fail();
+          publishWeather({
+            name: name,
+            code: c.weather_code,
+            temp: c.temperature_2m,
+            wind: c.wind_speed_10m,
+            hum: c.relative_humidity_2m,
+            day: c.is_day !== 0,
+          });
+        })
+        .catch(function () {
+          fail();
+        });
+    }
+
+    // 城市名 / 英文地名 → open-meteo geocoding。
+    // onMiss 让两处调用方各自决定「查不到」的语义：配置城市 → 提示未找到；
+    // IP 定位回译 → 用原名兜底继续取天气。
+    function geocode(name, lang, onHit, onMiss) {
+      fetchJson(
+        URL_GEOCODE +
+          "?name=" +
+          encodeURIComponent(name) +
+          "&count=1&language=" +
+          lang +
+          "&format=json",
+      )
+        .then(function (j) {
+          var g = j && j.results && j.results[0];
+          if (!g) return onMiss();
+          onHit(g);
+        })
+        .catch(function () {
+          onMiss();
+        });
+    }
+
+    function geocodeCity(name) {
+      geocode(
+        name,
+        "zh",
+        function (g) {
+          fetchWx(g.latitude, g.longitude, g.name || name);
+        },
+        function () {
+          fail(t("widget.weather.noCity", "未找到该城市"));
+        },
+      );
+    }
+
+    // IP 定位：双源与地名回译统一由 Layout 的 __etherealGeo.ipLocate 提供
+    // （欢迎弹窗用同一份，避免两处各写一套双源兜底与回译口径）
+    function ipLocate() {
+      window.__etherealGeo.ipLocate().then(
+        function (loc) {
+          fetchWx(
+            loc.lat,
+            loc.lon,
+            loc.name || loc.city || t("widget.weather.currentLoc", "当前位置"),
+          );
+        },
+        function () {
+          fail(t("widget.weather.locFail", "定位失败，请在设置中填写城市"));
+        },
+      );
+    }
+
+    function openMeteoChain(name) {
+      // 纯数字是行政区划编码（adcode），只有腾讯链路认——免 Key 的 open-meteo
+      // geocoding 只接受城市名，拿 adcode 去查必然查不到，页面会死在「未找到该城市」。
+      // 这里直接退回 IP 定位，让访客至少看到本地天气；设置项 help 已注明该编码需配腾讯 Key。
+      if (name && /^\d+$/.test(name)) {
+        ipLocate();
+        return;
+      }
+      if (name) return geocodeCity(name);
+      var gc = getGpsCache();
+      if (gc)
+        return fetchWx(
+          gc.lat,
+          gc.lon,
+          gc.name || t("widget.weather.currentLoc", "当前位置"),
+        );
+      ipLocate();
+    }
+
+    // ---- GPS 精确定位（浏览器定位 + bigdatacloud 反地理编码）----
+    // 按钮两态（同一位置切换，不新增控件）：
+    //   · 未缓存 → 「使用精确定位」：浏览器定位 + 反查地名，写 7 天缓存
+    //   · 已缓存 → 「清除定位」：删缓存并退回 IP 定位，给访客一个显式的撤销入口
+    // 配置了城市时整个按钮隐藏（用户要固定城市）。
+    function hasGpsCache() {
+      return !!getGpsCache();
+    }
+    function syncGpsLabel() {
+      if (!gpsBtn) return;
+      gpsBtn.style.display = cityName ? "none" : "";
+      if (gpsTxt)
+        gpsTxt.textContent = hasGpsCache()
+          ? t("widget.weather.gpsClear", "清除定位")
+          : t("widget.weather.gps", "使用精确定位");
+    }
+    syncGpsLabel();
+
+    // 点击处理器只绑一次（脚本可能被 SwupScriptsPlugin 重执行，重复绑定会多触发一次定位）
+    if (gpsBtn && !gpsBtn.__wxBound) {
+      gpsBtn.__wxBound = true;
+      gpsBtn.addEventListener("click", function () {
+        if (hasGpsCache()) {
+          // 已缓存定位 → 按钮是「清除定位」：删缓存、同步按钮态、退回 IP 定位
+          clearGpsCache();
+          syncGpsLabel();
+          // 广播「清除定位」：其它实例同步按钮态并回到 IP 定位（不必刷新页面）
           try {
-            delete window[cbName];
-          } catch (e) {
-            window[cbName] = undefined;
-          }
-          if (script.parentNode) script.parentNode.removeChild(script);
+            window.dispatchEvent(
+              new CustomEvent(WEATHER_EVT, { detail: { src: instanceId } }),
+            );
+          } catch (e) {}
+          ipLocate();
+          return;
         }
-        window[cbName] = function (data) {
-          resolve(data);
-          cleanup();
-        };
-        document.head.appendChild(script);
+        if (!navigator.geolocation) {
+          if (gpsTxt)
+            gpsTxt.textContent = t(
+              "widget.weather.gpsUnsupported",
+              "浏览器不支持定位",
+            );
+          setTimeout(syncGpsLabel, GPS_HINT_RESET);
+          return;
+        }
+        gpsBtn.disabled = true;
+        if (gpsTxt)
+          gpsTxt.textContent = t("widget.weather.gpsLocating", "定位中…");
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            var lat = pos.coords.latitude;
+            var lon = pos.coords.longitude;
+            gpsBtn.disabled = false;
+            fetchJson(
+              URL_REVERSE +
+                "?latitude=" +
+                lat +
+                "&longitude=" +
+                lon +
+                "&localityLanguage=zh",
+            )
+              .then(function (j) {
+                var n =
+                  (j && (j.city || j.locality || j.principalSubdivision)) ||
+                  t("widget.weather.currentLoc", "当前位置");
+                setGpsCache(lat, lon, n);
+                syncGpsLabel();
+                fetchWx(lat, lon, n);
+              })
+              .catch(function () {
+                var n = t("widget.weather.currentLoc", "当前位置");
+                setGpsCache(lat, lon, n);
+                syncGpsLabel();
+                fetchWx(lat, lon, n);
+              });
+          },
+          function (err) {
+            gpsBtn.disabled = false;
+            if (gpsTxt)
+              gpsTxt.textContent =
+                err && err.code === 1
+                  ? t("widget.weather.gpsDenied", "已拒绝授权")
+                  : t("widget.weather.locFail", "定位失败，请在设置中填写城市");
+            // 提示语几秒后还原（按当前缓存态决定是「定位」还是「清除」）
+            setTimeout(syncGpsLabel, GPS_HINT_RESET);
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: GPS_TIMEOUT,
+            maximumAge: GPS_MAX_AGE,
+          },
+        );
       });
     }
 
-    // 判断是否 QPS 限流状态码
-    function isRateLimited(status) {
-      return status === 101 || status === 102;
+    // ---- 腾讯链路（tencent_key 已配置时优先；失败/限流一律回退免 Key 兜底）----
+    // JSONP 通道来自 Layout 注入的 __etherealTencent（与欢迎弹窗共用一份实现）
+    function jsonp(url) {
+      return tencent
+        ? tencent.jsonp(url)
+        : Promise.reject(new Error("tencent helper unavailable"));
     }
 
-    // JSONP 请求封装：限流码 101/102 不重试、直接抛错（重试会成倍放大限流期请求数）；
-    // 不用 fetch——腾讯位置服务 API 无 CORS 头，JSONP 是纯前端唯一可用通道。
-    async function jsonpOnce(url) {
-      var data = await jsonp(url);
-      if (isRateLimited(data.status)) {
-        throw new Error("weather rate-limited");
+    // 腾讯中文天气描述 → WMO 码（复用统一的 render / i18n / 图标口径）
+    function tencentCondToWmo(w) {
+      w = String(w || "").replace(/\s+/g, "");
+      if (/雷|冰雹/.test(w)) return 95;
+      if (/雨夹雪/.test(w)) return 71;
+      if (/阵雨/.test(w)) return 80;
+      if (/冻雨|毛毛雨|细雨/.test(w)) return 51;
+      if (/雪/.test(w)) {
+        if (/暴|大到|中到/.test(w)) return 75;
+        if (/大|中/.test(w)) return 73;
+        return 71;
       }
-      return data;
+      if (/雨/.test(w)) {
+        if (/特大|暴雨|大到|大雨/.test(w)) return 65;
+        if (/中雨/.test(w)) return 63;
+        return 61;
+      }
+      if (/沙尘|浮尘|扬沙|霾|雾/.test(w)) return 45;
+      if (/晴/.test(w) && /间|云/.test(w)) return 1;
+      if (/多云/.test(w)) return 2;
+      if (/阴/.test(w)) return 3;
+      if (/晴/.test(w)) return 0;
+      return 2;
     }
 
-    function loadWeather() {
-      var cached = getCachedWeather();
-      if (cached) {
-        renderWeather(cached.data);
-        return;
-      }
+    // 腾讯实况归一成与 open-meteo 相同的 weather 对象，交给 render；
+    // 风向/风力是腾讯独有字段，故在 render 之后补写 aux（wind 留空避免先写一次 0）。
+    function renderTencent(rt) {
+      var info = rt.infos || {};
+      var hour = new Date().getHours();
+      // 腾讯链路的风向/风力口径与 open-meteo 不同，先把 aux 文案算出来随
+      // 实况一起发布，否则广播给其它实例时 aux 会退化成「风 0 km/h」
+      var windText =
+        ((info.wind_direction || "") + (info.wind_power_v2 || "")).trim() ||
+        t("widget.weather.wind", "风");
+      publishWeather({
+        name: rt.district || rt.city || rt.province || "",
+        code: tencentCondToWmo(info.weather),
+        temp: parseFloat(info.temperature),
+        wind: null,
+        hum: parseFloat(info.humidity),
+        day: !(hour >= 18 || hour < 6),
+        auxText:
+          windText +
+          " · " +
+          t("widget.weather.humidity", "湿度") +
+          " " +
+          Math.round(parseFloat(info.humidity) || 0) +
+          "%",
+      });
+    }
 
-      var config = getConfig();
-      // 配置已外提到 sidebar.weather 分组，直读即可。
-      // （旧实现在 widgetsConfig 数组里逐个找 value === 'weather'，且写了
-      //  `rightWidgets || widgets`——右栏非空时只看右栏，天气配在左栏就读不到 Key）
-      var wc = (config && config.sidebar && config.sidebar.weather) || {};
-      var key = wc.tencent_key;
-      var defaultAdcode = wc.default_city || "110000";
-
-      if (!key) {
-        showErrorKey();
-        return;
-      }
-
-      // 请求天气：给定 adcode（限流不重试，见 jsonpOnce）
-      async function fetchWeather(adcode) {
-        var wxData = await jsonpOnce(
-          API_BASE +
+    function tencentChain(name, key) {
+      function fetchWeather(adcode) {
+        jsonp(
+          tencent.base +
             "/weather/v1/?key=" +
             key +
             "&adcode=" +
             adcode +
             "&type=now&output=jsonp",
-        );
-        if (wxData.status === 0 && wxData.result) {
-          return wxData.result;
-        }
-        throw new Error(wxData.message || "天气查询失败");
-      }
-
-      // 优先使用 IP 缓存；没有则先请求 IP 定位（限流也自动重试）
-      var adcodePromise;
-      var cachedAdcode = getCachedAdcode();
-      if (cachedAdcode) {
-        adcodePromise = Promise.resolve(cachedAdcode);
-      } else {
-        adcodePromise = jsonpOnce(
-          API_BASE + "/location/v1/ip?key=" + key + "&output=jsonp",
         )
-          .then(function (ipData) {
-            if (
-              ipData.status === 0 &&
-              ipData.result &&
-              ipData.result.ad_info &&
-              ipData.result.ad_info.adcode
-            ) {
-              var code = String(ipData.result.ad_info.adcode);
-              setCachedAdcode(code, ipData.result.ad_info);
-              return code;
-            }
-            return defaultAdcode;
+          .then(function (data) {
+            if (data && data.status === 0 && data.result)
+              renderTencent(data.result);
+            else openMeteoChain(name);
           })
           .catch(function () {
-            return defaultAdcode;
+            openMeteoChain(name);
           });
       }
-
-      adcodePromise
-        .then(async function (adcode) {
-          await delay(REQUEST_GAP);
-          return fetchWeather(adcode);
-        })
-        .then(function (result) {
-          result._updated = Date.now();
-          setCachedWeather(result);
-          renderWeather(result);
+      if (/^\d+$/.test(name)) return fetchWeather(name);
+      var cachedAdcode = getCachedAdcode();
+      if (cachedAdcode) return fetchWeather(cachedAdcode);
+      jsonp(tencent.base + "/location/v1/ip?key=" + key + "&output=jsonp")
+        .then(function (data) {
+          var info =
+            data && data.status === 0 && data.result && data.result.ad_info;
+          if (info && info.adcode) {
+            tencent.writeIp(info.adcode, info);
+            fetchWeather(String(info.adcode));
+          } else {
+            openMeteoChain(name);
+          }
         })
         .catch(function () {
-          renderError(t("widget.weather.busy", "天气服务繁忙，请稍后刷新"));
+          openMeteoChain(name);
         });
     }
 
-    loadWeather();
-    // 换页后数据刷新：由 SwupScriptsPlugin 重执行本脚本时自动覆盖。
+    // ---- 主流程：缓存 → 腾讯链路（有 Key）→ 免 Key 链路（默认）----
+    var cached = getCache();
+    if (cached) render(cached);
+    else if (tencentKey) tencentChain(cityName, tencentKey);
+    else openMeteoChain(cityName);
   })();
 </script>

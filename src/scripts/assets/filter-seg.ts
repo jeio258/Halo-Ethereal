@@ -1,6 +1,6 @@
 // @ts-nocheck —— 经典浏览器脚本（SwupScriptsPlugin 换页重执行，全部幂等）
 /**
- * 分组筛选「胶囊池」（segmented）滑块定位 + 滚动两端渐隐。结构见 components.css 的
+ * 分组筛选「胶囊池」（segmented）滑块定位 + 滚动两端渐隐。结构见 styles/components/filters.css 的
  * .seg-* 段（.seg-scroll / .seg[data-filter-seg] / .seg-thumb / .seg-item.seg-active，
  * 就绪后轨道挂 data-seg-ready）。
  *

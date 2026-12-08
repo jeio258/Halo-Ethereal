@@ -2,15 +2,9 @@
 // 构建产物：public/assets/post-reward.js（源码在 src/scripts/assets/，esbuild 编译，勿手改产物）
 //
 // 收款码 / 文案 / 爱发电地址由服务端经按钮 data-* 传入（空串 = 未配置）。
-import { getThemeConfig } from "./_theme-config";
+import { getThemeConfig } from "../../utils/theme-config";
+import { t } from "../../utils/i18n";
 import { lockPageScroll, unlockPageScroll } from "../../utils/scroll-lock";
-
-// 客户端 i18n：复用 Layout.astro 注入的全局助手（缺失时退化为回退文案）
-var t =
-  window.__etherealI18n ||
-  function (_k, f) {
-    return f;
-  };
 
 (function () {
   "use strict";
@@ -146,7 +140,7 @@ var t =
       afdianLink.href = afdian;
       afdianLink.target = "_blank";
       afdianLink.rel = "noopener noreferrer";
-      // modal-entry-card：按下轻微内凹（过渡写在 components.css，与 /reward 页同款卡片共用）
+      // modal-entry-card：按下轻微内凹（过渡写在 styles/components/base.css，与 /reward 页同款卡片共用）
       afdianLink.className = "card-hover-lift modal-entry-card";
       afdianLink.style.cssText =
         "display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid color-mix(in oklab,var(--primary) 18%,transparent);border-radius:14px;background:var(--card-bg,#fff);text-decoration:none";

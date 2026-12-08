@@ -1,9 +1,14 @@
 // @ts-nocheck —— legacy 手写脚本迁入源码目录（保持 ES5 原样，不做类型改造）
-// 导航栏面板切换：document 级事件委托，替代按钮内联 onclick（CSP 友好）。移动端菜单两种
-// 模式：drawer（右侧滑出圆角卡片、子菜单平铺，body.nav-menu-open 驱动）/ accordion（默认，
-// 下拉面板，切 #nav-menu-panel 的 float-panel-closed 类）；模式由 DOM 判定（#nav-menu-root
-// 存在即 drawer）。导航栏在 Swup 容器外，脚本只执行一次（defer），window 标志防重复绑定。
+// 导航栏脚本（navbar.js）：面板切换 + 用户入口（登录 / 账号）两个职责，同一次请求下发。
+//  · 面板切换：document 级事件委托，替代按钮内联 onclick（CSP 友好）。移动端菜单两种
+//    模式：drawer（右侧滑出圆角卡片、子菜单平铺，body.nav-menu-open 驱动）/ accordion（默认，
+//    下拉面板，切 #nav-menu-panel 的 float-panel-closed 类）；模式由 DOM 判定（#nav-menu-root
+//    存在即 drawer）。导航栏在 Swup 容器外，脚本只执行一次（defer），window 标志防重复绑定。
+//  · 用户入口：探测登录态并切换入口形态，逻辑在共享模块 ./_user-entry（`_` 前缀不单独出包），
+//    在本文件末尾调用，保持「导航栏交互先绑定、用户入口后刷新」的原执行顺序。
 import { lockPageScroll, unlockPageScroll } from "../../utils/scroll-lock";
+import { onSwupReady } from "../../utils/swup-hooks";
+import { initUserEntry } from "./_user-entry";
 if (!window.__navbarPanelToggleBound) {
   window.__navbarPanelToggleBound = true;
 
@@ -240,11 +245,7 @@ if (!window.__navbarPanelToggleBound) {
       }
     });
   }
-  if (window.swup && window.swup.hooks) {
-    bindSwupHooks();
-  } else {
-    document.addEventListener("swup:enable", bindSwupHooks);
-  }
+  onSwupReady(bindSwupHooks);
 }
 
 // 桌面导航在触屏设备上的子菜单展开（与移动/平板抽屉菜单无关）。
@@ -347,3 +348,7 @@ if (!window.__navbarScrollGlassBound) {
 
   updateNavbarScrolled();
 }
+
+// 用户入口（登录 / 账号）：与面板切换同属导航栏脚本，置于末尾调用——
+// 拆分成两个 <script> 时它排在 navbar.js 之后执行，合并后顺序保持不变。
+initUserEntry();
