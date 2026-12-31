@@ -92,6 +92,16 @@ const className = Astro.props.class;
       content: "—— ";
     }
 
+    /* 接口不带出处（如 uapis saying）时收起整行，不留孤立的「—— 」与 6px 空隙；
+       :has 不支持的旧浏览器只是多留一点空白，不影响内容 */
+    .hitokoto-author:empty {
+      display: none;
+    }
+
+    .hitokoto-author-row:has(.hitokoto-author:empty) {
+      display: none;
+    }
+
     .hitokoto-loading .hitokoto-text {
       opacity: 0.5;
     }
@@ -102,7 +112,9 @@ const className = Astro.props.class;
     id="hitokotoCard"
     th:attr="data-api=${theme.config?.sidebar?.hitokoto?.hitokoto_api},
       data-fallback-text=${theme.config?.sidebar?.hitokoto?.fallback_text},
-      data-fallback-source=${theme.config?.sidebar?.hitokoto?.fallback_source}"
+      data-fallback-source=${theme.config?.sidebar?.hitokoto?.fallback_source},
+      data-auto-rotate=${theme.config?.sidebar?.hitokoto?.auto_rotate},
+      data-rotate-interval=${theme.config?.sidebar?.hitokoto?.rotate_interval}"
   >
     <div class="hitokoto-main-row">
       <p
@@ -137,6 +149,7 @@ const className = Astro.props.class;
       (document.currentScript && document.currentScript.parentElement) ||
       document;
 
+
     function getCachedData(key) {
       try {
         var raw = sessionStorage.getItem(key);
@@ -154,6 +167,8 @@ const className = Astro.props.class;
     function initHitokoto() {
       var card = widgetRoot.querySelector("#hitokotoCard");
       if (!card) return;
+      // 侧栏 DOM 跨页保留，但 Swup 换页会重执行本脚本：按节点标记保证只初始化一次，
+      // 否则每次换页都在同一刷新按钮多绑一个监听器，点一次触发多次请求。
       if (card.dataset.hitokotoInit === "true") return;
       card.dataset.hitokotoInit = "true";
 
@@ -161,14 +176,18 @@ const className = Astro.props.class;
       var authorEl = widgetRoot.querySelector("#hitokotoAuthor");
       var refreshBtn = widgetRoot.querySelector("#hitokotoRefresh");
 
-      var API = card.getAttribute("data-api") || "https://v1.hitokoto.cn/";
+      // 读取后台配置：留空则使用内置默认
+      var API =
+        card.getAttribute("data-api") || "https://uapis.cn/api/v1/saying";
       var fallbackText =
         card.getAttribute("data-fallback-text") || "世界很大，开心第一。";
       var fallbackSource =
         card.getAttribute("data-fallback-source") || "楠南NanNan";
 
+      // 缓存按 API 区分，避免更换 API 后读到旧缓存
+      // 外部接口线路抖动常见，5s 过紧易误回退默认文案
       var REQUEST_TIMEOUT_MS = 10000;
-
+      // 按 API 区分且只存成功结果；v2 键避开可能已缓存兜底文案的旧键
       var CACHE_KEY = "hitokoto_cache_v2_" + encodeURIComponent(API);
 
       async function fetchHitokoto() {
@@ -178,6 +197,8 @@ const className = Astro.props.class;
           });
           if (!resp.ok) throw new Error("Network response was not ok.");
           var contentType = resp.headers.get("content-type") || "";
+          // JSON 响应：兼容 hitokoto 标准字段与常见自定义字段
+          // （uapis saying 只返回 { text }，没有出处，author 自然为空）
           if (contentType.indexOf("application/json") !== -1) {
             var data = await resp.json();
             return {
@@ -191,6 +212,7 @@ const className = Astro.props.class;
                 data.from || data.author || data.source || data.from_who || "",
             };
           }
+          // 纯文本响应
           var text = await resp.text();
           return { content: text.trim(), author: "" };
         } catch (e) {
@@ -223,6 +245,23 @@ const className = Astro.props.class;
 
       refreshBtn.addEventListener("click", refresh);
 
+      // 自动轮转：后台 auto_rotate 开启后按 rotate_interval（秒，缺省 30）定时换句；
+      // 定时器挂 card 上（脚本被重执行时先去重防双表）；后台标签页跳过请求避免空转
+      var autoRotate = card.getAttribute("data-auto-rotate") === "true";
+      var intervalSec = parseInt(card.getAttribute("data-rotate-interval"), 10);
+      // 与后台设置项（10–600 秒）同口径：前端也钳上下限，避免手工改配置后
+      // 出现 1 秒轰炸或几小时不动的极端值
+      if (!intervalSec || intervalSec < 10) intervalSec = 30;
+      if (intervalSec > 600) intervalSec = 600;
+      if (card.__hitokotoTimer) clearInterval(card.__hitokotoTimer);
+      if (autoRotate) {
+        card.__hitokotoTimer = setInterval(function () {
+          if (document.hidden) return;
+          refresh();
+        }, intervalSec * 1000);
+      }
+
+      // 优先使用缓存数据，无缓存时才请求
       var cached = getCachedData(CACHE_KEY);
       if (cached) {
         updateCard(cached);
@@ -231,10 +270,13 @@ const className = Astro.props.class;
       }
     }
 
+    // 初始化
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", initHitokoto);
     } else {
       initHitokoto();
     }
+
+    // 换页后重新初始化：由 SwupScriptsPlugin 重执行本脚本时自动覆盖。
   })();
 </script>
