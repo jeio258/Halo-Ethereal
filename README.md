@@ -218,12 +218,16 @@ halo-theme-ethereal/
 ├── screenshot/                  # 主题截图
 ├── scripts/                     # 构建脚本
 ├── src/
-│   ├── components/              # 组件
-│   │   ├── *.astro              # Astro 静态组件
-│   │   ├── *.svelte             # Svelte 交互组件
-│   │   ├── control/             # 控件组件
-│   │   ├── misc/                # 杂项组件
+│   ├── components/              # 组件（按职责归类）
+│   │   ├── post/                # 文章卡片 / 列表 / 元信息 / 复制按钮
+│   │   ├── footer/              # 页脚及其分区（备案 / 版权 / 友链 / 自定义链接）
+│   │   ├── nav/                 # 导航栏 / 站点 Logo / 用户入口 / 菜单面板 / 搜索 / 亮暗切换
+│   │   ├── moment/              # 瞬间卡片 / 媒体 / 首页瞬间条
+│   │   ├── portfolio/           # 作品集卡片
+│   │   ├── effects/             # 波浪 / 全屏 Hero 特效
+│   │   ├── control/             # 共享控件（筛选 / 页头 / 分页 / 回顶 / 欢迎弹窗）
 │   │   ├── photos/              # 照片相关组件
+│   │   ├── misc/                # 杂项组件
 │   │   └── widget/              # 侧边栏小组件
 │   ├── constants/               # 常量定义
 │   ├── env.d.ts                 # 环境类型声明
