@@ -1,24 +1,25 @@
 /**
- * 从 DOM 中读取主题配置 JSON。
- * 缓存必须挂在 window.__themeConfig 上而不是模块级变量：本模块会同时被打进 app 主 bundle
- * 和 public/assets 下的经典脚本，模块级缓存各存一份，setThemeConfig 只改得到写入方那份，
- * 另一方永远停在 SSR 初始值。键名与 scripts/assets/_theme-config.ts 一致，两处共用同一个对象。
+ * 主题配置读取（全站唯一实现）。
+ *
+ * 契约：Layout.astro 在 head 用 `th:inline="javascript"` 把 `theme.config` 赋给
+ * `window.__themeConfig`，之后所有消费者（Vite 模块、esbuild 经典脚本、组件内联脚本）
+ * 都只读这一份。这里不再自己解析 DOM JSON——历史上有过「DOM JSON + 模块缓存 +
+ * 内联脚本各自 parse」三套读法，导致 setThemeConfig 对经典脚本不生效。
  */
-export function getThemeConfig(): Record<string, unknown> | null {
-  if (window.__themeConfig !== undefined) {
-    return window.__themeConfig as Record<string, unknown> | null;
-  }
-  let config: Record<string, unknown> | null = null;
-  try {
-    const el = document.getElementById("theme-config");
-    if (el?.textContent) config = JSON.parse(el.textContent);
-  } catch {
-    config = null;
-  }
-  window.__themeConfig = config;
-  return config;
+// 配置是运行期 JSON，深层字段由各消费方自行断言（如 config?.post?.actionBar?.rewardSetting），
+// 这里用 any 保持既有调用方的深层取值链不必逐层断言。
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ThemeConfigRaw = Record<string, any>;
+
+type ThemeConfigWindow = Window & {
+  __themeConfig?: ThemeConfigRaw | null;
+};
+
+export function getThemeConfig(): ThemeConfigRaw | null {
+  return (window as ThemeConfigWindow).__themeConfig ?? null;
 }
 
-export function setThemeConfig(config: Record<string, unknown>): void {
-  window.__themeConfig = config;
+/** 前端改配置（如在线状态 PUT 写回）后同步缓存，实现同会话内「无需刷新」的热更新 */
+export function setThemeConfig(config: ThemeConfigRaw): void {
+  (window as ThemeConfigWindow).__themeConfig = config;
 }

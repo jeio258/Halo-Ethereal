@@ -1,3 +1,49 @@
+// 全局 i18n 助手（Layout.astro head 注入，供各内联脚本 / Svelte 组件共用）
+interface Window {
+  __t: (key: string, fallback: string) => string;
+  __etherealCtx: string;
+  __etherealLangTag?: (lang: string) => string;
+  __etherealSetLanguage?: (lang: string) => void;
+  __etherealBigNum?: (
+    num: number,
+    unitKey: string,
+    unitFallback?: string,
+  ) => string;
+  // 共享运行时契约（Layout.astro head 注入，见其注释）：
+  // 腾讯位置服务 JSONP + IP 缓存、统一请求层、IP 定位
+  __etherealTencent?: {
+    base: string;
+    ipKey: string;
+    jsonp(url: string): Promise<Record<string, any>>;
+    readIp(): {
+      adcode?: string;
+      ad_info?: Record<string, any>;
+      t: number;
+    } | null;
+    writeIp(adcode: string, adInfo: Record<string, any> | null): void;
+  };
+  __etherealHttp?: { json(url: string): Promise<Record<string, any>> };
+  __etherealGeo?: {
+    tencentAdInfo(key: string): Promise<Record<string, any>>;
+    ipLocate(): Promise<{
+      lat: number;
+      lon: number;
+      city?: string;
+      name?: string;
+    }>;
+  };
+  __etherealLangSwitching?: boolean;
+  // 悬浮目录弹窗桥接（BackToTop.astro 注入）：app.ts 换页/调窗后复位状态用
+  __etherealTocPopup?: {
+    open: () => void;
+    close: () => void;
+    toggle: () => void;
+  };
+  // 自定义悬浮按钮位置重算（BackToTop.astro 注入）：内置按钮显隐变化后调用
+  __etherealFloatingControlsReposition?: () => void;
+}
+
+// 允许在模板元素上使用 Thymeleaf 属性（Halo 服务端渲染）
 declare const ASSET_VERSION: string;
 
 interface Window {
