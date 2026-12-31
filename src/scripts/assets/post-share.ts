@@ -3,10 +3,7 @@ import { splitGraphemes } from "../../utils/text-graphemes";
 import { toast } from "../../utils/toast";
 
 var t =
-  window.__etherealI18n ||
-  function (k, f) {
-    return f;
-  };
+  window.__t;
 
 (function () {
   window.__etherealSyncCurrentPostUrl = function () {

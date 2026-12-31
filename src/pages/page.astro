@@ -1,5 +1,6 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { absoluteUrlExpr } from "../utils/site-url";
 ---
 
 <MainGridLayout
@@ -11,7 +12,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
   <Fragment slot="head">
     <link
       rel="canonical"
-      th:href="@{${site.url + singlePage.status.permalink}}"
+      th:href={absoluteUrlExpr("singlePage.status.permalink")}
       th:if="${theme.config?.misc?.seo?.enable_metadata != false}"
     />
   </Fragment>

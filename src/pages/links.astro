@@ -1,16 +1,18 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
-import CopyButton from "../components/CopyButton.astro";
+import CopyButton from "../components/post/CopyButton.astro";
 import FilterTabs from "../components/control/FilterTabs.astro";
 import PageHeader from "../components/control/PageHeader.astro";
 ---
 
 <MainGridLayout
-  title="${linksTitle + ' - ' + site.title}"
+  title="${linksTitle != null ? linksTitle + ' - ' + site.title : (singlePage != null ? singlePage.spec.title + ' - ' + site.title : site.title)}"
   description="#{page.links.description(${site.title})}"
 >
   <Fragment slot="head">
+    <!-- 页面标题由 Layout.astro 统一输出；此处仅保留页面特有 head 内容 -->
     <style is:global>
+      /* 随机访问按钮：点击后图标匀速旋转 */
       .random-visit-btn.spinning .random-visit-icon {
         animation: random-visit-spin 1s linear infinite;
       }
@@ -22,6 +24,8 @@ import PageHeader from "../components/control/PageHeader.astro";
           transform: rotate(360deg);
         }
       }
+      /* 折叠面板展开指示：形状来自公共 .round-triangle（styles/components/base.css），
+         这里只负责展开态旋转（▶ → ▼） */
       .collapse-icon.is-expanded {
         transform: rotate(90deg);
       }
@@ -199,6 +203,9 @@ import PageHeader from "../components/control/PageHeader.astro";
         box-shadow: 0 0 0 3px
           color-mix(in oklab, var(--primary) 15%, transparent);
       }
+      /* 清空按钮：搜索框内部右侧，SSR 带 hidden，有输入时由脚本摘掉 hidden 显示。
+         按压内凹走主题按钮惯例（active:scale-95 类 + 下方 scale 过渡，
+         过渡参数同池项 .seg-item；active 底色 20% 同 .act-outline） */
       .links-search-clear {
         position: absolute;
         right: 0.5rem;
@@ -219,6 +226,7 @@ import PageHeader from "../components/control/PageHeader.astro";
           color 0.15s ease,
           scale 0.15s cubic-bezier(0.4, 0, 0.2, 1);
       }
+      /* (0,2,0) 稳定压过 Tailwind .hidden（同属性胜负不依赖产物顺序） */
       .links-search-clear.hidden {
         display: none;
       }
@@ -230,6 +238,10 @@ import PageHeader from "../components/control/PageHeader.astro";
         background: color-mix(in oklab, var(--primary) 20%, transparent);
       }
 
+      /* 搜索结果入场动画：脚本给「由隐藏变显示」的卡片加 .link-card-enter，
+         内联 animation-delay 承载错峰（与列表首屏错峰同款 min(…, --dur-entry-max)）。
+         :root 前缀提高特异性——卡片同时带 .onload-animation（首屏入场），
+         两条 animation 简写同特异性时胜负取决于构建后的样式表顺序，不可靠 */
       @keyframes links-card-in {
         from {
           opacity: 0;
@@ -251,10 +263,13 @@ import PageHeader from "../components/control/PageHeader.astro";
     </style>
   </Fragment>
 
+  <!-- 头部卡：新版页头（modern，含图标水印）+ 胶囊池分组——氛围渐变由
+       卡片级 .page-head-card 承载（页头与池之间无缝）。无分组时池区不渲染
+       （头部卡保留）；页头自带内距，卡不再包 px/py -->
   <div class="card-base page-head-card onload-animation mb-4">
     <PageHeader
       containerClass=""
-      titleExpr="${linksTitle}"
+      titleExpr="${linksTitle != null ? linksTitle : (singlePage != null ? singlePage.spec.title : #messages.msg('footer.friendLinks.title'))}"
       title="友情链接"
       iconClass="icon-[material-symbols--handshake-outline-rounded]"
       eyebrow="LINKS"
@@ -263,13 +278,14 @@ import PageHeader from "../components/control/PageHeader.astro";
       stats={[
         {
           key: "links-friends",
-          valueExpr: "${#aggregates.sum(groups.![links.size()])}",
+          valueExpr:
+            "${groups != null ? #aggregates.sum(groups.![links.size()]) : 0}",
           value: "0",
           labelExpr: "#{common.stat.friends}",
           label: "朋友",
         },
         {
-          valueExpr: "${#lists.size(groups)}",
+          valueExpr: "${groups != null ? #lists.size(groups) : 0}",
           value: "0",
           labelExpr: "#{common.stat.groups}",
           label: "分组",
@@ -290,13 +306,16 @@ import PageHeader from "../components/control/PageHeader.astro";
       </a>
     </PageHeader>
 
-    <div class="px-6 pb-5 md:px-9" th:if="${not #lists.isEmpty(groups)}">
+    <div
+      class="px-6 pb-5 md:px-9"
+      th:if="${groups != null and not #lists.isEmpty(groups)}"
+    >
       <div class="seg-scroll">
         <div class="seg" data-filter-seg>
           <span class="seg-thumb" aria-hidden="true"></span>
           <FilterTabs
             segmented
-            showIfExpr="${not #lists.isEmpty(groups)}"
+            showIfExpr="${groups != null and not #lists.isEmpty(groups)}"
             allHrefExpr="@{/links}"
             allActiveExpr="#lists.isEmpty(param.group)"
             eachExpr="group : ${groups}"
@@ -314,9 +333,12 @@ import PageHeader from "../components/control/PageHeader.astro";
     </div>
   </div>
 
+  <!-- 内容卡：搜索 + 友链列表 + 空态。搜索框全宽横在列表上方：
+       只过滤当前页已渲染的卡片（换组跳转后在新页面内搜），视觉见上方
+       <style> 的 .links-search 段，行为见 links.bundle.js 末尾 IIFE -->
   <section class="card-base onload-animation mb-4 px-6 py-6 md:px-9">
     <div
-      th:if="${not #lists.isEmpty(groups) and theme.config?.links?.features?.enable_random_visit != false}"
+      th:if="${groups != null and not #lists.isEmpty(groups) and theme.config?.links?.features?.enable_random_visit != false}"
       th:with="rawAvatarMax=${#strings.isEmpty(theme.config?.links?.features?.avatar_max) ? 10 : #conversions.convert(theme.config?.links?.features?.avatar_max, 'java.lang.Integer')}, avatarMax=${rawAvatarMax > 20 ? 20 : (rawAvatarMax < 1 ? 1 : rawAvatarMax)}, allTotal=${#aggregates.sum(groups.![links.size()])}"
       class="links-toolbar mb-4"
     >
@@ -370,7 +392,7 @@ import PageHeader from "../components/control/PageHeader.astro";
       </button>
     </div>
     <div
-      th:if="${not #lists.isEmpty(groups) and theme.config?.links?.features?.enable_search != false}"
+      th:if="${groups != null and not #lists.isEmpty(groups) and theme.config?.links?.features?.enable_search != false}"
       class="links-search mb-4"
     >
       <span
@@ -399,7 +421,7 @@ import PageHeader from "../components/control/PageHeader.astro";
     </div>
 
     <div
-      th:if="${not #lists.isEmpty(groups)}"
+      th:if="${groups != null and not #lists.isEmpty(groups)}"
       id="links-grid"
       class="space-y-8"
     >
@@ -426,6 +448,10 @@ import PageHeader from "../components/control/PageHeader.astro";
             0
           </span>
         </div>
+        <!-- 卡片最小宽 240px：容器宽随窗口在 482~952px 浮动，min 须同时满足两头，
+            取值区间只有 (226, 248]。min > 226 ⇒ 最宽时（952px）不排成 4 列；
+            min ≤ 248 ⇒ 容器 776px 时仍能排 3 列。改成 280 会掉成 2 列、改回 220
+            会在最宽时变 4 列。 -->
         <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))]">
           <a
             th:each="link, linkStat : ${group.links}"
@@ -480,9 +506,11 @@ import PageHeader from "../components/control/PageHeader.astro";
       </section>
     </div>
 
+    <!-- 搜索无结果（JS 控制显隐；与下方「暂无友情链接」是两件事）。
+         role=status：由隐藏变显示时播报，读屏可感知结果变化（同申请结果条先例） -->
     <div
       id="links-empty"
-      th:if="${not #lists.isEmpty(groups)}"
+      th:if="${groups != null and not #lists.isEmpty(groups)}"
       role="status"
       aria-live="polite"
       class="hidden py-12 text-center"
@@ -496,13 +524,18 @@ import PageHeader from "../components/control/PageHeader.astro";
       </p>
     </div>
 
-    <div th:if="${#lists.isEmpty(groups)}" class="py-12 text-center text-50">
+    <div
+      th:if="${groups == null or #lists.isEmpty(groups)}"
+      class="py-12 text-center text-50"
+    >
       <span th:text="#{page.links.noLinks}">暂无友情链接</span>
     </div>
   </section>
 
+  <!-- 我的博客信息 + 申请友链 + 折叠面板 -->
   <div class="card-base onload-animation mb-4 px-6 py-6 md:px-9">
     <div class="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <!-- 左卡片：我的博客信息 -->
       <div
         class="rounded-xl border p-4"
         style="border-color: color-mix(in oklab, var(--primary) 18%, transparent)"
@@ -611,13 +644,13 @@ import PageHeader from "../components/control/PageHeader.astro";
         </div>
       </div>
 
+      <!-- 右卡片：申请友链流程 -->
       <div
         th:remove="tag"
         th:with="applySteps=${theme.config?.links?.['applyFlow']?.applySteps}"
       >
         <div
           class="flex flex-col rounded-xl border p-4 pb-3"
-          id="link-apply-flow"
           style="border-color: color-mix(in oklab, var(--primary) 18%, transparent)"
         >
           <h3 class="mb-4 mt-1 flex items-center gap-2 text-base font-bold text-90">
@@ -660,6 +693,7 @@ import PageHeader from "../components/control/PageHeader.astro";
               </div>
             </div>
           </div>
+          <!-- 默认申请流程（新安装未保存设置时显示） -->
           <div
             th:if="${applySteps == null or #lists.isEmpty(applySteps)}"
             class="space-y-5"
@@ -702,6 +736,8 @@ import PageHeader from "../components/control/PageHeader.astro";
             </div>
           </div>
 
+          <!-- 申请友链按钮：步骤下方空白区域垂直居中，左右居中，上下间距一致。
+               显示需同时满足：主题开关开启 且 插件申请功能可用（linkApplicationEnabled 为 true） -->
           <div
             th:if="${theme.config?.links?.features?.enable_apply_btn != false and linkApplicationEnabled == true}"
             class="mt-3 flex flex-1 items-center justify-center"
@@ -719,6 +755,7 @@ import PageHeader from "../components/control/PageHeader.astro";
       </div>
     </div>
 
+    <!-- 折叠面板 -->
     <div
       th:remove="tag"
       th:with="accs=${theme.config?.links?.['accordionPanel']?.accordions}"
@@ -764,6 +801,7 @@ import PageHeader from "../components/control/PageHeader.astro";
           </div>
         </div>
       </div>
+      <!-- 默认折叠面板（新安装未保存设置时显示） -->
       <div
         th:if="${accs == null or #lists.isEmpty(accs)}"
         class="space-y-2"
@@ -822,16 +860,22 @@ import PageHeader from "../components/control/PageHeader.astro";
     </div>
   </div>
 
+  <!-- 友链页脚本：由 requirements/collapse/copy/link-apply/random-visit/search
+       六个脚本合并为单请求；link-apply 与 random-visit 的原 th:if 门控改由脚本内部守卫
+       （按钮/模态框不存在即不绑定，行为等价，见 links.bundle.js 各 IIFE 注释） -->
   <script
     src={`${import.meta.env.BASE_URL.replace(/\/+$/, "")}/assets/links.bundle.js?v=${ASSET_VERSION}`}
     defer
     is:inline
   ></script>
+  <!-- 胶囊池滑块（filter-seg.js）：定位 / 点击预移动 / 滚动渐隐。
+       Swup 换页后由 ScriptsPlugin 重执行（脚本内 window 单例幂等） -->
   <script
     src={`${import.meta.env.BASE_URL.replace(/\/+$/, "")}/assets/filter-seg.js?v=${ASSET_VERSION}`}
     defer
     is:inline
   ></script>
+  <!-- 申请友链模态框 -->
   <div
     id="link-apply-modal"
     class="link-apply-modal"
@@ -869,6 +913,7 @@ import PageHeader from "../components/control/PageHeader.astro";
       </div>
       <form id="link-apply-form" class="link-apply-form" novalidate>
         <div class="link-apply-body">
+          <!-- 第一行：网站地址 | 网站名称 -->
           <label class="link-apply-field">
             <span class="link-apply-label">
               <span th:text="#{page.links.applyWebsite}">网站地址</span>
@@ -898,6 +943,7 @@ import PageHeader from "../components/control/PageHeader.astro";
               th:placeholder="#{page.links.applyNamePlaceholder}"
             />
           </label>
+          <!-- 第二行：网站 Logo | 反链地址 -->
           <label class="link-apply-field">
             <span class="link-apply-label">
               <span th:text="#{page.links.applyLogo}">网站 Logo</span>
@@ -922,6 +968,7 @@ import PageHeader from "../components/control/PageHeader.astro";
               placeholder="https://example.com/friends"
             />
           </label>
+          <!-- 第三行：网站描述 | RSS 地址 -->
           <label class="link-apply-field">
             <span class="link-apply-label">
               <span th:text="#{page.links.applyDescription}">网站描述</span>
@@ -947,6 +994,7 @@ import PageHeader from "../components/control/PageHeader.astro";
               th:placeholder="#{page.links.applyRssPlaceholder}"
             ></textarea>
           </label>
+          <!-- 第四行：联系邮箱 | 验证码 -->
           <label class="link-apply-field">
             <span class="link-apply-label">
               <span th:text="#{page.links.applyEmail}">联系邮箱</span>
@@ -987,6 +1035,12 @@ import PageHeader from "../components/control/PageHeader.astro";
             </div>
           </div>
         </div>
+        <div
+          id="link-apply-message"
+          class="link-apply-message"
+          role="status"
+          aria-live="polite"
+        ></div>
         <div class="link-apply-footer">
           <button
             type="submit"
@@ -1024,8 +1078,11 @@ import PageHeader from "../components/control/PageHeader.astro";
     />
   </div>
 
+  <!-- 筛选态补丁：URL 带分组参数时「x 朋友」应显示该分组的链接数（服务端给的是
+       全部链接总数——分组过滤在行级 th:if 完成，无法用聚合表达式求和）。
+       非筛选态零副作用；Swup 换页后由 SwupScriptsPlugin 重执行。 -->
   <script is:inline>
-    // @ts-nocheck
+    // @ts-nocheck 浏览器运行时脚本
     (function () {
       function run() {
         if (!new URL(window.location.href).searchParams.has("group")) return;

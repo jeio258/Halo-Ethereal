@@ -1,5 +1,5 @@
 // 构建产物：public/assets/post-like.js（源码在 src/scripts/assets/，esbuild 编译，勿手改产物）
-import { getThemeConfig } from "./_theme-config";
+import { getThemeConfig } from "../../utils/theme-config";
 import {
   safeGetItem,
   safeRemoveItem,
@@ -8,7 +8,7 @@ import {
 import { toast } from "../../utils/toast";
 
 const t =
-  window.__etherealI18n ?? ((_key: string, fallback: string) => fallback);
+  window.__t;
 
 (function () {
   var btn = document.getElementById("post-like-btn");

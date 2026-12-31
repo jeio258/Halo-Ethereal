@@ -5,7 +5,7 @@ import { splitGraphemes } from "./text-graphemes";
 import { toast } from "./toast";
 
 const t =
-  window.__etherealI18n ?? ((_key: string, fallback: string) => fallback);
+  window.__t;
 function fmt(msg: string, ...args: (string | number)[]): string {
   return String(msg).replace(/\{(\d+)\}/g, (m, i) =>
     args[+i] != null ? String(args[+i]) : m,

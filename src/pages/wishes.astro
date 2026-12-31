@@ -1,5 +1,6 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { absoluteUrlExpr } from "../utils/site-url";
 import PageHeader from "../components/control/PageHeader.astro";
 ---
 
@@ -10,7 +11,7 @@ import PageHeader from "../components/control/PageHeader.astro";
   <Fragment slot="head">
     <link
       rel="canonical"
-      th:href="@{${site.url + singlePage.status.permalink}}"
+      th:href={absoluteUrlExpr("singlePage.status.permalink")}
       th:if="${singlePage != null and theme.config?.misc?.seo?.enable_metadata != false}"
     />
     <link
@@ -21,7 +22,6 @@ import PageHeader from "../components/control/PageHeader.astro";
       window.i18nResources = {
         ...(window.i18nResources || {}),
         "page.wishes.notInstalled": `[(#{page.wishes.notInstalled})]`,
-        "page.wishes.boardTitle": `[(#{page.wishes.boardTitle})]`,
         "page.wishes.statusDoing": `[(#{page.wishes.statusDoing})]`,
         "page.wishes.statusDone": `[(#{page.wishes.statusDone})]`,
         "page.wishes.emptyFiltered": `[(#{page.wishes.emptyFiltered})]`,

@@ -1,18 +1,22 @@
 ---
-import EquipmentPagination from "../components/EquipmentPagination.astro";
+import GroupPagination from "../components/control/GroupPagination.astro";
 import FilterTabs from "../components/control/FilterTabs.astro";
 import PageHeader from "../components/control/PageHeader.astro";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 ---
 
 <MainGridLayout
-  title="${title + ' - ' + site.title}"
+  title="${title != null ? title + ' - ' + site.title : (singlePage != null ? singlePage.spec.title + ' - ' + site.title : site.title)}"
   description="#{page.equipments.description(${site.title})}"
 >
+  <!-- 页面 <title> 由 Layout.astro 统一输出，此处不再重复定义 -->
+  <!-- 头部卡：新版页头（modern，含图标水印）+ 胶囊池分组——氛围渐变由
+       卡片级 .page-head-card 承载（页头与池之间无缝）；无分组时池区不渲染 -->
   <div class="card-base page-head-card onload-animation mb-4">
+    <!-- 标题区域 -->
     <PageHeader
       containerClass=""
-      titleExpr="${title}"
+      titleExpr="${title != null ? title : (singlePage != null ? singlePage.spec.title : #messages.msg('common.stat.gear'))}"
       title="装备管理"
       iconClass="icon-[material-symbols--devices-outline-rounded]"
       eyebrow="EQUIPMENTS"
@@ -20,13 +24,13 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
       filteredClearExpr="@{/equipments}"
       stats={[
         {
-          valueExpr: "${equipments.total}",
+          valueExpr: "${equipments != null ? equipments.total : 0}",
           value: "0",
           labelExpr: "#{common.stat.gear}",
           label: "装备",
         },
         {
-          valueExpr: "${#lists.size(groups)}",
+          valueExpr: "${groups != null ? #lists.size(groups) : 0}",
           value: "0",
           labelExpr: "#{common.stat.groups}",
           label: "分组",
@@ -34,13 +38,17 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
       ]}
     />
 
-    <div class="px-6 pb-5 md:px-9" th:if="${not #lists.isEmpty(groups)}">
+    <!-- 分组标签 -->
+    <div
+      class="px-6 pb-5 md:px-9"
+      th:if="${groups != null and not #lists.isEmpty(groups)}"
+    >
       <div class="seg-scroll">
         <div class="seg" data-filter-seg>
           <span class="seg-thumb" aria-hidden="true"></span>
           <FilterTabs
             segmented
-            showIfExpr="${not #lists.isEmpty(groups)}"
+            showIfExpr="${groups != null and not #lists.isEmpty(groups)}"
             allHrefExpr="@{/equipments}"
             allActiveExpr="#lists.isEmpty(param.group)"
             eachExpr="group : ${groups}"
@@ -56,7 +64,9 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     </div>
   </div>
 
+  <!-- 内容卡：装备网格 + 空态 -->
   <section class="card-base onload-animation mb-4 px-6 py-6 md:px-9">
+    <!-- 装备卡片网格（统一分页） -->
     <div
       th:if="${equipments != null and not #lists.isEmpty(equipments.items)}"
       class="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-5"
@@ -70,6 +80,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
         th:style="|animation-delay: min(calc(var(--content-delay) + ${equipStat.index} * var(--dur-entry-step)), var(--dur-entry-max, 400ms))|"
         class="btn-card btn-card-outline group min-w-0 flex-col items-stretch! justify-start! gap-0 overflow-hidden rounded-xl text-left active:scale-95 onload-animation card-hover-lift"
       >
+        <!-- 封面 -->
         <div
           th:if="${not #strings.isEmpty(equipment.spec.cover)}"
           class="aspect-4/3 w-full overflow-hidden bg-(--btn-regular-bg)"
@@ -91,6 +102,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
           ></span>
         </div>
         <div class="flex w-full min-w-0 flex-1 flex-col p-5">
+          <!-- 名称+链接 -->
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1 text-base font-bold text-90 transition group-hover:text-(--primary)">
               <span
@@ -105,6 +117,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
               class="icon-[fa6-solid--arrow-up-right-from-square] mt-0.5 shrink-0 text-sm text-30 transition group-hover:text-(--primary)"
             ></span>
           </div>
+          <!-- 规格 -->
           <div
             th:if="${not #strings.isEmpty(equipment.spec.specification)}"
             class="mt-2 text-sm font-medium leading-5 text-(--primary)"
@@ -112,6 +125,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
           >
             Specification
           </div>
+          <!-- 描述 -->
           <div
             th:if="${not #strings.isEmpty(equipment.spec.description)}"
             class="mt-2 line-clamp-4 text-sm leading-6 text-50"
@@ -123,6 +137,7 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
       </a>
     </div>
 
+    <!-- 空状态 -->
     <div
       th:if="${equipments == null or #lists.isEmpty(equipments.items)}"
       class="py-16 text-center text-50"
@@ -134,8 +149,16 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     </div>
   </section>
 
-  <EquipmentPagination context="equipments" class="mb-4 onload-animation" />
+  <div th:remove="tag" th:if="${equipments != null}">
+    <GroupPagination
+      context="equipments"
+      pageUrlExpr={`currentGroup != null ? (pageNumber == 1 ? '/equipments?group=' + currentGroup : '/equipments/page/' + pageNumber + '?group=' + currentGroup) : (pageNumber == 1 ? '/equipments' : '/equipments/page/' + pageNumber)`}
+      class="mb-4 onload-animation"
+    />
+  </div>
 
+  <!-- 胶囊池滑块（filter-seg.js）：定位 / 点击预移动 / 滚动渐隐。
+       Swup 换页后由 ScriptsPlugin 重执行（脚本内 window 单例幂等） -->
   <script
     src={`${import.meta.env.BASE_URL.replace(/\/+$/, "")}/assets/filter-seg.js?v=${ASSET_VERSION}`}
     defer

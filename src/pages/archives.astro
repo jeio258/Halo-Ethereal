@@ -4,6 +4,7 @@ import FilterTab from "../components/control/FilterTab.astro";
 import Pagination from "../components/control/Pagination.astro";
 import PageHeader from "../components/control/PageHeader.astro";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { absoluteUrlExpr } from "../utils/site-url";
 
 // 分类筛选：由页面内分类选择器（FilterTabs，moment 同款）驱动，
 // 分类导航栏（CategoryBar）在归档页不再转换筛选模式，仅保留 permalink。
@@ -32,7 +33,7 @@ const yearCountThWith = `postCount=\${#aggregates.sum(archive.months.![posts.siz
   <Fragment slot="head">
     <link
       rel="canonical"
-      th:href="@{${site.url + site.routes.archivesUri}}"
+      th:href={absoluteUrlExpr("site.routes.archivesUri")}
       th:if="${theme.config?.misc?.seo?.enable_metadata != false}"
     />
   </Fragment>
@@ -203,7 +204,8 @@ const yearCountThWith = `postCount=\${#aggregates.sum(archive.months.![posts.siz
           yearCounts[y] = (yearCounts[y] || 0) + 1;
         });
 
-        var tr = window.__etherealI18n;
+        // 取词函数由 Layout 注入（window.__t，唯一实现）
+        var tr = window.__t;
         var fmt = function (msg, n) {
           return String(msg).replace("{0}", n);
         };

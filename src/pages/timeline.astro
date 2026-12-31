@@ -1,19 +1,29 @@
 ---
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { pagedListThWith, pagedNavThWith } from "../utils/paged-list";
+import { absoluteUrlExpr } from "../utils/site-url";
 import FilterTabs from "../components/control/FilterTabs.astro";
 import PageHeader from "../components/control/PageHeader.astro";
+import GroupPagination from "../components/control/GroupPagination.astro";
 ---
 
+<!--
+  时间轴页面模板（Halo 自定义页面「时间轴」）：数据来自 theme.config.timeline.entries.items，
+  每一条目渲染为纵向时间轴卡片；类型筛选走 URL 参数 type、服务端完成（切换即整页导航）；
+  技能 / 成就 / 链接等多行字段由 timeline.js 客户端渲染。
+-->
 <MainGridLayout
   title="${singlePage.spec.title + ' - ' + site.title}"
   description="#{page.timeline.description(${site.title})}"
 >
   <Fragment slot="head">
+    <!-- 独立页面 canonical（开关见「杂项设置 → SEO 设置」）；og 标签由 Layout.astro 统一输出 -->
     <link
       rel="canonical"
-      th:href="@{${site.url + singlePage.status.permalink}}"
+      th:href={absoluteUrlExpr("singlePage.status.permalink")}
       th:if="${theme.config?.misc?.seo?.enable_metadata != false}"
     />
+    <!-- 页面标题由 Layout.astro 统一输出；以下为页面特有 head 内容 -->
     <style is:global>
       .timeline-list {
         position: relative;
@@ -88,23 +98,22 @@ import PageHeader from "../components/control/PageHeader.astro";
        拆分后 th:with 挂在包装 div 上：头部卡（页头+池）与内容卡共用这些变量 -->
   <div
     th:remove="tag"
-    th:with="items=${theme.config?.extendPages?.timeline?.entries?.items},
-      edCount=${items != null ? #aggregates.sum(items.![type == 'education' ? 1 : 0]) : 0},
-      workCount=${items != null ? #aggregates.sum(items.![type == 'work' ? 1 : 0]) : 0},
-      projCount=${items != null ? #aggregates.sum(items.![type == 'project' ? 1 : 0]) : 0},
-      achCount=${items != null ? #aggregates.sum(items.![type == 'achievement' ? 1 : 0]) : 0},
-      pageSize=${theme.config?.extendPages?.timeline?.pageSize != null ? #conversions.convert(theme.config?.extendPages?.timeline?.pageSize, 'java.lang.Integer') : 10},
-      totalSize=${items != null ? #lists.size(items) : 0},
-      filteredCount=${#lists.contains(param.type, 'education') ? edCount : (#lists.contains(param.type, 'work') ? workCount : (#lists.contains(param.type, 'project') ? projCount : (#lists.contains(param.type, 'achievement') ? achCount : totalSize)))},
-      hasFilter=${not #lists.isEmpty(param.type)},
-      totalPages=${not hasFilter and pageSize > 0 ? (totalSize + pageSize - 1) / pageSize : 1},
-      rawPage=${param.page != null and param.page.length > 0 and param.page[0] matches '\d+' ? #conversions.convert(param.page[0], 'java.lang.Integer') : 1},
-      curPage=${rawPage > totalPages ? totalPages : (rawPage < 1 ? 1 : rawPage)},
-      startIndex=${(curPage - 1) * pageSize},
-      endIndex=${startIndex + pageSize > totalSize ? totalSize : startIndex + pageSize},
-      pagedItems=${not hasFilter and pageSize > 0 and totalSize > 0 ? items.subList(startIndex < 0 ? 0 : startIndex, endIndex > totalSize ? totalSize : endIndex) : items}"
+    th:with={pagedListThWith({
+      group: "timeline",
+      filterParam: "type",
+      field: "type",
+      counts: [
+        ["edCount", "education"],
+        ["workCount", "work"],
+        ["projCount", "project"],
+        ["achCount", "achievement"],
+      ],
+    })}
   >
+    <!-- 头部卡：新版页头（modern，含图标水印）+ 胶囊池分组——氛围渐变由
+         卡片级 .page-head-card 承载（页头与池之间无缝）；无数据时池区不渲染 -->
     <div class="card-base page-head-card onload-animation mb-4">
+      <!-- 页头 -->
       <PageHeader
         containerClass=""
         titleExpr="${singlePage.spec.title}"
@@ -123,6 +132,7 @@ import PageHeader from "../components/control/PageHeader.astro";
         ]}
       />
 
+      <!-- 类型筛选标签（胶囊池）：URL 参数切换，整页导航触发 Swup 过渡 -->
       <div
         class="px-6 pb-5 md:px-9"
         th:if="${items != null and not #lists.isEmpty(items)}"
@@ -173,7 +183,9 @@ import PageHeader from "../components/control/PageHeader.astro";
       </div>
     </div>
 
+    <!-- 内容卡：时间轴列表 + 空态 -->
     <section class="card-base onload-animation mb-4 px-6 py-6 md:px-9">
+      <!-- 时间轴列表（按当前 type 参数在服务端过滤） -->
       <div class="timeline-list">
         <div
           th:each="item, iterStat : ${pagedItems}"
@@ -182,14 +194,17 @@ import PageHeader from "../components/control/PageHeader.astro";
           class="timeline-entry onload-animation"
           th:style="|animation-delay: min(calc(var(--content-delay) + ${iterStat.index} * var(--dur-entry-step)), var(--dur-entry-max, 400ms))|"
         >
+          <!-- 时间轴节点 -->
           <div
             class="timeline-node"
             th:classappend="${#strings.isEmpty(item.endDate)} ? ' timeline-node-current' : ''"
             th:style="${#strings.isEmpty(item.endDate) ? 'background-color:#22c55e' : (#strings.isEmpty(item.color) ? 'background-color:var(--primary)' : 'background-color:' + item.color)}"
           ></div>
 
+          <!-- 卡片（悬浮效果接入主题 card-hover-lift，由后台样式开关控制） -->
           <div class="timeline-card group rounded-xl border border-black/10 transition-all dark:border-white/10 card-hover-lift">
             <div class="p-5 sm:p-6">
+              <!-- 头部：图标 + 标题/组织 + 徽章 -->
               <div class="mb-3 flex items-center gap-3">
                 <div
                   class="card-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-(--btn-regular-bg)"
@@ -249,6 +264,7 @@ import PageHeader from "../components/control/PageHeader.astro";
                 </div>
               </div>
 
+              <!-- 描述 -->
               <p
                 th:if="${not #strings.isEmpty(item.description)}"
                 class="mb-4 text-sm leading-relaxed text-75"
@@ -257,12 +273,14 @@ import PageHeader from "../components/control/PageHeader.astro";
                 描述
               </p>
 
+              <!-- 技能标签（timeline.js 渲染） -->
               <div
                 th:if="${not #strings.isEmpty(item.skills)}"
                 class="timeline-skills mb-4 flex flex-wrap gap-2"
                 th:data-skills="${item.skills}"
               ></div>
 
+              <!-- 成就列表（timeline.js 渲染） -->
               <div
                 th:if="${not #strings.isEmpty(item.achievements)}"
                 class="mb-4"
@@ -279,6 +297,7 @@ import PageHeader from "../components/control/PageHeader.astro";
                 ></div>
               </div>
 
+              <!-- 底部：日期区间 + 地点 -->
               <div class="mb-1 flex items-center gap-4 border-t border-black/5 pt-3 text-xs text-30 dark:border-white/5">
                 <span class="flex items-center gap-1">
                   <span class="icon-[material-symbols--calendar-month-outline] h-3.5 w-3.5 text-xs"></span>
@@ -306,6 +325,7 @@ import PageHeader from "../components/control/PageHeader.astro";
                 </span>
               </div>
 
+              <!-- 相关链接（timeline.js 渲染） -->
               <div
                 th:if="${not #strings.isEmpty(item.links)}"
                 class="timeline-links mt-3 flex flex-wrap gap-2"
@@ -316,6 +336,8 @@ import PageHeader from "../components/control/PageHeader.astro";
         </div>
       </div>
 
+      <!-- 筛选后空状态（选中类型下无条目时显示；计数来自外层 th:with 的字面量投影，
+            param 仅在投影外比对，规避 Map 投影遮蔽上下文变量的坑） -->
       <div
         th:if="${items != null and not #lists.isEmpty(items) and not #lists.isEmpty(param.type) and ((#lists.contains(param.type, 'education') and edCount == 0) or (#lists.contains(param.type, 'work') and workCount == 0) or (#lists.contains(param.type, 'project') and projCount == 0) or (#lists.contains(param.type, 'achievement') and achCount == 0))}"
         class="py-16 text-center"
@@ -329,6 +351,7 @@ import PageHeader from "../components/control/PageHeader.astro";
         </p>
       </div>
 
+      <!-- 空状态（未配置任何条目） -->
       <div
         th:if="${items == null or #lists.isEmpty(items)}"
         class="py-16 text-center text-50"
@@ -341,103 +364,24 @@ import PageHeader from "../components/control/PageHeader.astro";
     </section>
   </div>
 
+  <!-- 分页：统一交给 GroupPagination（页码窗口 / 省略号 / 上下页只有一份实现）。
+       数据来自主题配置（非 Halo 分页对象），故显式传 curPage / totalPages 与 ?page=N 的
+       URL 表达式；有筛选参数时 totalPages 恒为 1，分页自动隐藏（筛选视图展示全部结果） -->
   <div
-    th:with="items=${theme.config?.extendPages?.timeline?.entries?.items},
-      pageSize=${theme.config?.extendPages?.timeline?.pageSize != null ? #conversions.convert(theme.config?.extendPages?.timeline?.pageSize, 'java.lang.Integer') : 10},
-      totalSize=${items != null ? #lists.size(items) : 0},
-      hasFilter=${not #lists.isEmpty(param.type)},
-      totalPages=${not hasFilter and pageSize > 0 ? (totalSize + pageSize - 1) / pageSize : 1},
-      rawPage=${param.page != null and param.page.length > 0 and param.page[0] matches '\d+' ? #conversions.convert(param.page[0], 'java.lang.Integer') : 1},
-      curPage=${rawPage > totalPages ? totalPages : (rawPage < 1 ? 1 : rawPage)},
-      sep=${not #lists.isEmpty(param.type) ? '?type=' + param.type[0] + '&' : '?'},
-      windowStart=${curPage le 3 ? 1 : (curPage ge totalPages - 2 ? (totalPages - 4 gt 1 ? totalPages - 4 : 1) : curPage - 2)},
-      windowEnd=${curPage le 3 ? (totalPages lt 5 ? totalPages : 5) : (curPage ge totalPages - 2 ? totalPages : curPage + 2)}"
+    th:with={pagedNavThWith({ group: "timeline", filterParam: "type" })}
     th:remove="tag"
   >
-    <nav
-      th:if="${totalPages gt 1}"
-      class="mb-4 onload-animation flex flex-row justify-center gap-3"
-      th:aria-label="#{pagination.label}"
-      aria-label="Pagination"
-    >
-      <a
-        th:href="${curPage gt 1 ? singlePage.status.permalink + sep + 'page=' + (curPage - 1) : ''}"
-        th:classappend="${curPage gt 1 ? '' : ' disabled'}"
-        th:aria-label="#{pagination.previous}"
-        class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)"
-      >
-        <span class="icon-[material-symbols--chevron-left-rounded] text-[1.75rem]"></span>
-      </a>
-      <div class="pagination-pages flex flex-row items-center rounded-lg bg-(--card-bg) font-bold text-neutral-700 dark:text-neutral-300">
-        <a
-          th:if="${windowStart gt 1}"
-          th:href="${singlePage.status.permalink + sep + 'page=1'}"
-          th:aria-label="#{pagination.page(1)}"
-          class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
-        >
-          1
-        </a>
-        <a
-          th:if="${windowStart == 3}"
-          th:href="${singlePage.status.permalink + sep + 'page=2'}"
-          th:aria-label="#{pagination.page(2)}"
-          class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
-        >
-          2
-        </a>
-        <span
-          th:if="${windowStart gt 3}"
-          class="icon-[material-symbols--more-horiz] mx-1"
-        ></span>
-        <span
-          class="contents"
-          th:each="pn : ${#numbers.sequence(windowStart, windowEnd)}"
-        >
-          <div
-            th:if="${pn == curPage}"
-            class="flex h-11 w-11 items-center justify-center rounded-lg bg-(--primary) font-bold text-white dark:text-black/70"
-            th:text="${pn}"
-          >
-            1
-          </div>
-          <a
-            th:unless="${pn == curPage}"
-            th:href="${singlePage.status.permalink + sep + 'page=' + pn}"
-            th:aria-label="#{pagination.page(${pn})}"
-            class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
-            th:text="${pn}"
-          >
-            2
-          </a>
-        </span>
-        <span
-          th:if="${windowEnd lt totalPages - 2}"
-          class="icon-[material-symbols--more-horiz] mx-1"
-        ></span>
-        <a
-          th:if="${windowEnd == totalPages - 2}"
-          th:href="${singlePage.status.permalink + sep + 'page=' + (totalPages - 1)}"
-          th:aria-label="#{pagination.page(${totalPages - 1})}"
-          class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
-          th:text="${totalPages - 1}"
-        ></a>
-        <a
-          th:if="${windowEnd lt totalPages}"
-          th:href="${singlePage.status.permalink + sep + 'page=' + totalPages}"
-          th:aria-label="#{pagination.page(${totalPages})}"
-          class="btn-card h-11 w-11 overflow-hidden rounded-lg active:scale-[0.85]"
-          th:text="${totalPages}"
-        ></a>
-      </div>
-      <a
-        th:href="${curPage lt totalPages ? singlePage.status.permalink + sep + 'page=' + (curPage + 1) : ''}"
-        th:classappend="${curPage lt totalPages ? '' : ' disabled'}"
-        th:aria-label="#{pagination.next}"
-        class="btn-card h-11 w-11 overflow-hidden rounded-lg text-(--primary)"
-      >
-        <span class="icon-[material-symbols--chevron-right-rounded] text-[1.75rem]"></span>
-      </a>
-    </nav>
+    <GroupPagination
+      class="mb-4 onload-animation"
+      pageUrlExpr="singlePage.status.permalink + sep + 'page=' + pageNumber"
+      curPageExpr="curPage"
+      totalPagesExpr="totalPages"
+      visibleExpr="totalPages gt 1"
+      prevHref={`\${curPage gt 1 ? singlePage.status.permalink + sep + 'page=' + (curPage - 1) : ''}`}
+      nextHref={`\${curPage lt totalPages ? singlePage.status.permalink + sep + 'page=' + (curPage + 1) : ''}`}
+      prevDisabledExpr="curPage le 1"
+      nextDisabledExpr="curPage ge totalPages"
+    />
   </div>
 
   <script
@@ -445,6 +389,8 @@ import PageHeader from "../components/control/PageHeader.astro";
     defer
     is:inline
   ></script>
+  <!-- 胶囊池滑块（filter-seg.js）：定位 / 点击预移动 / 滚动渐隐。
+       Swup 换页后由 ScriptsPlugin 重执行（脚本内 window 单例幂等） -->
   <script
     src={`${import.meta.env.BASE_URL.replace(/\/+$/, "")}/assets/filter-seg.js?v=${ASSET_VERSION}`}
     defer

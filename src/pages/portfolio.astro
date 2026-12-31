@@ -2,25 +2,25 @@
 import MainGridLayout from "../layouts/MainGridLayout.astro";
 import FilterTabs from "../components/control/FilterTabs.astro";
 import PageHeader from "../components/control/PageHeader.astro";
-import PortfolioCard from "../components/PortfolioCard.astro";
+import PortfolioCard from "../components/portfolio/PortfolioCard.astro";
 ---
 
 <MainGridLayout
-  title="${(projectFinder.setting().seoTitle ?: #messages.msg('page.portfolio.seoTitle')) + ' - ' + site.title}"
+  title="${(projectFinder != null and projectFinder.setting()?.seoTitle != null ? projectFinder.setting().seoTitle : #messages.msg('page.portfolio.seoTitle')) + ' - ' + site.title}"
   description="#{page.portfolio.description(${site.title})}"
 >
   <div
     th:remove="tag"
-    th:with="platformLabels=${projectFinder.platformLabels()},
-             typeLabels=${projectFinder.typeLabels()},
+    th:with="platformLabels=${projectFinder != null ? projectFinder.platformLabels() : null},
+             typeLabels=${projectFinder != null ? projectFinder.typeLabels() : null},
              platform=${#strings.isEmpty(param.platform) ? '' : param.platform},
              type=${#strings.isEmpty(param.type) ? '' : param.type},
-             projects=${projectFinder.listBy('', platform, type, '', 1, 999)}"
+             projects=${projectFinder != null ? projectFinder.listBy('', platform, type, '', 1, 999) : null}"
   >
     <div class="card-base page-head-card onload-animation mb-4">
       <PageHeader
         containerClass=""
-        titleExpr="${projectFinder.setting().seoTitle ?: #messages.msg('page.portfolio.seoTitle')}"
+        titleExpr="${projectFinder != null and projectFinder.setting()?.seoTitle != null ? projectFinder.setting().seoTitle : #messages.msg('page.portfolio.seoTitle')}"
         title="作品集"
         iconClass="icon-[material-symbols--storefront-outline-rounded]"
         eyebrow="PORTFOLIO"
@@ -28,19 +28,19 @@ import PortfolioCard from "../components/PortfolioCard.astro";
         filteredClearExpr="@{/portfolio}"
         stats={[
           {
-            valueExpr: "${projects.total}",
+            valueExpr: "${projects != null ? projects.total : 0}",
             value: "0",
             labelExpr: "#{common.stat.projects}",
             label: "项目",
           },
           {
-            valueExpr: "${platformLabels.size()}",
+            valueExpr: "${platformLabels != null ? platformLabels.size() : 0}",
             value: "0",
             labelExpr: "#{common.stat.platforms}",
             label: "平台",
           },
           {
-            valueExpr: "${typeLabels.size()}",
+            valueExpr: "${typeLabels != null ? typeLabels.size() : 0}",
             value: "0",
             labelExpr: "#{common.stat.types}",
             label: "类型",
@@ -51,13 +51,13 @@ import PortfolioCard from "../components/PortfolioCard.astro";
       <div class="flex flex-col gap-2.5 px-6 pb-5 md:px-9">
         <div
           class="seg-scroll"
-          th:if="${platformLabels != null and not platformLabels.isEmpty()}"
+          th:if="${projectFinder != null and platformLabels != null and not platformLabels.isEmpty()}"
         >
           <div class="seg" data-filter-seg>
             <span class="seg-thumb" aria-hidden="true"></span>
             <FilterTabs
               segmented
-              showIfExpr="${platformLabels != null and not platformLabels.isEmpty()}"
+              showIfExpr="${projectFinder != null and platformLabels != null and not platformLabels.isEmpty()}"
               allHrefExpr="@{/portfolio(type=${type})}"
               allActiveExpr="#strings.isEmpty(platform)"
               allLabelExpr="#{page.portfolio.allPlatforms}"
@@ -77,13 +77,13 @@ import PortfolioCard from "../components/PortfolioCard.astro";
 
         <div
           class="seg-scroll"
-          th:if="${typeLabels != null and not typeLabels.isEmpty()}"
+          th:if="${projectFinder != null and typeLabels != null and not typeLabels.isEmpty()}"
         >
           <div class="seg" data-filter-seg>
             <span class="seg-thumb" aria-hidden="true"></span>
             <FilterTabs
               segmented
-              showIfExpr="${typeLabels != null and not typeLabels.isEmpty()}"
+              showIfExpr="${projectFinder != null and typeLabels != null and not typeLabels.isEmpty()}"
               allHrefExpr="@{/portfolio(platform=${platform})}"
               allActiveExpr="#strings.isEmpty(type)"
               allLabelExpr="#{page.portfolio.allTypes}"
@@ -109,7 +109,10 @@ import PortfolioCard from "../components/PortfolioCard.astro";
         th:remove="tag"
         th:if="${#strings.isEmpty(platform) and #strings.isEmpty(type)}"
       >
-        <div th:remove="tag" th:with="featured=${projectFinder.featured(1, 6)}">
+        <div
+          th:remove="tag"
+          th:with="featured=${projectFinder != null ? projectFinder.featured(1, 6) : null}"
+        >
           <div
             th:if="${featured != null and not featured.items.isEmpty()}"
             class="mb-8"
@@ -157,7 +160,7 @@ import PortfolioCard from "../components/PortfolioCard.astro";
         <p class="mt-4 text-sm" th:text="#{page.portfolio.empty}">
           暂无项目
         </p>
-        <p class="mt-1 text-xs text-30">
+        <p class="mt-1 text-xs text-30" th:if="${projectFinder != null}">
           <span th:text="#{page.portfolio.go}">去</span>
           <a
             th:href="@{/portfolio}"

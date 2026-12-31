@@ -1,14 +1,20 @@
 ---
-import PostMeta from "../components/PostMeta.astro";
-import RecommendCard from "../components/RecommendCard.astro";
+import PostMeta from "../components/post/PostMeta.astro";
+import RecommendCard from "../components/post/RecommendCard.astro";
 import MainGridLayout from "../layouts/MainGridLayout.astro";
+import "../styles/components/post.css";
+import "../styles/components/upvote.css";
+import { absoluteUrlExpr } from "../utils/site-url";
 import {
+  postCoverSizes,
   postCoverSrcExpr,
   postCoverSrcsetExpr,
 } from "../utils/responsive-image";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
-
+// ASSET_VERSION 由 astro.config.mjs 构建期从 theme.yaml 注入（vite.define），
+// 用于替代原 `?v=${Date.now()}`——那会让浏览器每次访问都重新下载脚本（曾用于 156KB 的 post.bundle.js），
+// 击穿 CDN/浏览器缓存；改为随版本号变更是稳定的缓存指纹。
 const RELATED_LIMIT = 4;
 const RELATED_TAG_LIMIT = 8;
 const RELATED_QUERY_SIZE = RELATED_LIMIT + 2;
@@ -58,9 +64,11 @@ const recommendWith = recommendAssignments.join(",\n");
   showToc={true}
 >
   <Fragment slot="head">
+    <!-- og:title 由 Layout.astro 统一输出；此处仅保留文章特有 og 元数据与 canonical。
+         开关见「杂项设置 → SEO 设置」 -->
     <link
       rel="canonical"
-      th:href="@{${site.url + post.status.permalink}}"
+      th:href={absoluteUrlExpr("post.status.permalink")}
       th:if="${theme.config?.misc?.seo?.enable_metadata != false}"
     />
     <meta
@@ -80,6 +88,7 @@ const recommendWith = recommendAssignments.join(",\n");
       id="post-container"
       class="card-base relative z-10 w-full px-6 pb-4 pt-6 md:px-9"
     >
+      <!-- 文章摘要（始终渲染，供分享海报使用） -->
       <span
         id="post-excerpt-data"
         class="hidden"
@@ -105,6 +114,7 @@ const recommendWith = recommendAssignments.join(",\n");
             0
           </span>
         </div>
+        <!-- 点赞：跟随后台文章操作栏"启用点赞"开关 -->
         <div
           class="flex flex-row items-center"
           th:if="${theme.config?.post?.actionBar?.like == true}"
@@ -134,10 +144,14 @@ const recommendWith = recommendAssignments.join(",\n");
           id="post-cover"
           class="mb-5 overflow-hidden rounded-xl"
         >
+          <!-- aspect-ratio 预占空间避免 CLS：封面图加载前按 16/9 预留高度，
+               max-h-112 保留原上限，两者结合不会发生布局跳动。首屏 LCP 候选：
+               fetchpriority=high + decoding=async（不阻主线程解码），sizes 与 srcset
+               成对存放在 utils/responsive-image.ts（postCoverSizes），不在模板里另写 -->
           <img
             th:src={postCoverSrcExpr()}
             th:srcset={postCoverSrcsetExpr()}
-            sizes="(min-width: 1024px) 1024px, 100vw"
+            sizes={postCoverSizes}
             th:alt="${post.spec.title}"
             fetchpriority="high"
             decoding="async"
@@ -146,6 +160,7 @@ const recommendWith = recommendAssignments.join(",\n");
         </div>
       </div>
 
+      {/* 文章摘要 */}
       <div
         th:if="${theme.config?.post?.summary != null and theme.config?.post?.summary?.enable_summary != false and post.status.excerpt != null and !#strings.isEmpty(post.status.excerpt)}"
         class="onload-animation"
@@ -176,6 +191,7 @@ const recommendWith = recommendAssignments.join(",\n");
         </div>
       </div>
 
+      <!-- 正文直接渲染，内容图片的响应式属性（srcset/sizes）由 Halo 2.22+ 自动注入 -->
       <div
         id="content"
         class="custom-md markdown-content onload-animation prose prose-base mb-6 max-w-none! dark:prose-invert!"
@@ -183,12 +199,14 @@ const recommendWith = recommendAssignments.join(",\n");
         th:utext="${post.content.content}"
       ></div>
 
+      <!-- 支持与分享卡片 -->
       <div
         th:if="${theme.config?.post?.actionBar?.enable != false}"
         class="onload-animation mb-6"
       >
         <div class="action-share-card relative overflow-hidden rounded-xl bg-(--license-block-bg) px-6 py-5 transition">
           <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <!-- 左侧：心形点赞按钮 + 文案 -->
             <div class="flex flex-1 items-center gap-3 min-w-0 md:gap-4">
               <button
                 id="post-like-btn"
@@ -224,6 +242,7 @@ const recommendWith = recommendAssignments.join(",\n");
                 </p>
               </div>
             </div>
+            <!-- 右侧：分享 + 打赏按钮 -->
             <div class="flex shrink-0 items-center gap-2">
               <button
                 id="post-share-btn"
@@ -237,6 +256,10 @@ const recommendWith = recommendAssignments.join(",\n");
                 <span class="icon-[tabler--share] mr-1.5 text-base"></span>
                 <span th:text="#{post.share}">分享</span>
               </button>
+              <!-- 收款码 / 文案 / 爱发电地址全部来自「打赏插件」Finder（rc），经 data-* 交给
+                   post-reward.ts（afdianPageUrl 未启用或未填写时是空串，脚本按空串隐藏入口）。
+                   插件停用（rewardFinder 为空）时整个按钮不渲染，避免点开是空弹窗。
+                   「打赏页面」跳转按钮仍读主题设置 actionBar.rewardSetting -->
               <button
                 id="post-reward-btn"
                 th:if="${theme.config?.post?.actionBar?.reward != false and rewardFinder != null}"
@@ -405,7 +428,6 @@ const recommendWith = recommendAssignments.join(",\n");
       />
     </div>
   </div>
-
   <div
     class="card-base relative z-10 w-full px-6 pb-4 pt-6 md:px-9"
     id="comment"
@@ -424,6 +446,8 @@ const recommendWith = recommendAssignments.join(",\n");
     />
   </div>
 
+  <!-- 操作栏脚本：拆分自原 post.bundle.js，三文件按子开关独立门控；qrcode.bundle.js 仅在
+       首次生成海报时由 post-share.js 按需注入，文章页默认负载从 155K 降至 ~25K。 -->
   <script
     th:if="${theme.config?.post?.actionBar?.enable != false and theme.config?.post?.actionBar?.like != false}"
     src={`${basePath}/assets/post-like.js?v=${ASSET_VERSION}`}
@@ -447,6 +471,9 @@ const recommendWith = recommendAssignments.join(",\n");
     is:inline
     th:if="${theme.config?.post?.summary == null or theme.config?.post?.summary?.summaryEffect == null or theme.config?.post?.summary?.summaryEffect == 'typewriter'}"
   >
+    // 文章摘要打字机效果
+    // （注意别写重复代码——曾出现 var timer ×2、启动 setTimeout ×2、
+    //   visibilitychange 监听 ×2，双监听器会导致打字机双循环/异常）
     (function () {
       var el = document.getElementById("summary-text");
       var caret = document.getElementById("summary-caret");
@@ -456,6 +483,8 @@ const recommendWith = recommendAssignments.join(",\n");
       var speed = 40;
       var timer = null;
       function type() {
+        // 页面已被换出（本脚本在 swup 容器内，容器替换后 el 脱离文档）：
+        // 终止打字链，避免在游离 DOM 上空跑
         if (!el.isConnected) return;
         if (i < text.length) {
           el.textContent += text.charAt(i);
@@ -466,6 +495,7 @@ const recommendWith = recommendAssignments.join(",\n");
         }
       }
       timer = setTimeout(type, 600);
+      // 后台标签页暂停打字（进度保留，回前台继续）
       function onVisibilityChange() {
         if (document.hidden) {
           if (timer) {
@@ -477,6 +507,10 @@ const recommendWith = recommendAssignments.join(",\n");
         }
       }
       document.addEventListener("visibilitychange", onVisibilityChange);
+      // 换页自清理：本脚本随 SwupScriptsPlugin 在每次进文章页时重执行，
+      // 若不在离开时销毁，visibilitychange 监听器会逐次累积泄漏。
+      // astro:before-swap 由 @swup/astro 在换出本页前分发（换入时不存在本监听器，
+      // 不会误伤新页面）；astro:after-swap 兜底（el 已脱离文档才执行，同理不误伤）。
       function destroy() {
         if (timer) {
           clearTimeout(timer);
@@ -497,6 +531,7 @@ const recommendWith = recommendAssignments.join(",\n");
     is:inline
     th:if="${theme.config?.post?.summary != null and theme.config?.post?.summary?.summaryEffect == 'drop'}"
   >
+    // 文章摘要文字下坠效果：逐字从上落下，无需出场
     (function () {
       var el = document.getElementById("summary-text");
       if (!el) return;
@@ -524,12 +559,16 @@ const recommendWith = recommendAssignments.join(",\n");
       });
     })();
   </script>
+  <!-- 正文图片补充懒加载与宽高占位（响应式属性由 Halo 自动注入，本脚本不改写图片地址） -->
   <script is:inline>
     (function () {
       function decorateContentImages() {
         var contentEl = document.getElementById("content");
         if (!contentEl) return;
 
+        // 懒加载 + 宽高占位（width/height 提供 aspect-ratio 提示，避免 CLS）。正文无宽高
+        // 元数据，800×450（16:9）只是首帧占位：加载完成后按 naturalWidth/naturalHeight
+        // 修正比例并移除这两个属性。
         contentEl.querySelectorAll("img").forEach(function (img) {
           if (!img.getAttribute("loading")) {
             img.setAttribute("loading", "lazy");
@@ -558,6 +597,9 @@ const recommendWith = recommendAssignments.join(",\n");
       } else {
         decorateContentImages();
       }
+
+      // 注：Swup 换页后的重新处理由 SwupScriptsPlugin 重执行本脚本覆盖
+      // （每次进文章页脚本都重新跑一遍并立即 decorateContentImages）。
     })();
   </script>
 </MainGridLayout>
