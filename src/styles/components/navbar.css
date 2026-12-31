@@ -1,0 +1,400 @@
+/*
+   components/navbar.css — 导航栏：磨砂 / 纯色形态、二级面板、移动端抽屉菜单。
+   src/scripts/app.ts 全局引入（跨页必需）。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+@layer components {
+  .navbar-hidden {
+    @apply -translate-y-[4.5rem] pointer-events-none;
+  }
+  /* 触控设备子菜单展开 */
+  .group.submenu-open > .submenu-panel {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    translate: none !important;
+  }
+
+  /* 触控设备子菜单展开时箭头旋转 */
+  .group.submenu-open > a span[class*="expand-more"] {
+    rotate: 180deg;
+  }
+
+  /* PC 端隐藏触控专属元素（概览链接等） */
+  @media (pointer: fine) {
+    .touch-only {
+      display: none !important;
+    }
+  }
+
+  /* 深浅色面板间隙桥接：overflow:visible 避免裁切，pointer-events 继承 group-hover 状态 */
+  #light-dark-panel {
+    overflow: visible !important;
+  }
+  #light-dark-panel::before {
+    content: "";
+    position: absolute;
+    top: -1.25rem;
+    left: 0;
+    right: 0;
+    height: 1.25rem;
+    background: transparent;
+  }
+
+  .link-underline {
+    @apply underline decoration-2 decoration-dashed underline-offset-4 transition;
+    text-decoration-color: var(--link-underline);
+  }
+
+  .link-underline:hover {
+    text-decoration-color: var(--link-hover);
+  }
+
+  .link-underline:active {
+    text-decoration-color: var(--link-active);
+  }
+
+  /* 导航栏模糊（由 body.navbar-blur-enabled 单一控制，与二级面板/悬浮按钮一致） */
+  body.navbar-blur-enabled .navbar-blur {
+    transition: none !important;
+    background-color: rgb(255 255 255 / 0.62) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+    box-shadow: 0 4px 24px 0 rgb(0 0 0 / 0.04);
+    border-bottom: 1px solid rgb(0 0 0 / 0.06);
+  }
+
+  :root.dark body.navbar-blur-enabled .navbar-blur {
+    background-color: rgb(0 0 0 / 0.65) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+    box-shadow: 0 4px 24px 0 rgb(0 0 0 / 0.2);
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  }
+
+  /* 全屏模式导航栏过渡：磨砂态与纯色态共用一条，两处各写一份容易改漏一侧、重现
+     「只有一个方向有渐变」的不对称。恒声明且不能绑定 body.is-home——换页时 is-home 在
+     content:replace 先切换，离开首页那一侧会立刻退回 transition:none、底色瞬间跳变；
+     值不变时过渡无副作用。时长与卡片磨砂同源（--dur-banner）。 */
+  html[data-banner-display="fullscreen"] body.navbar-blur-enabled .navbar-blur,
+  html[data-banner-display="fullscreen"]
+    body:not(.navbar-blur-enabled)
+    .navbar-blur {
+    transition:
+      background-color var(--dur-banner, 700ms)
+        var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)),
+      backdrop-filter var(--dur-banner, 700ms)
+        var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)),
+      -webkit-backdrop-filter var(--dur-banner, 700ms)
+        var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)),
+      box-shadow var(--dur-banner, 700ms)
+        var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)),
+      border-color var(--dur-banner, 700ms)
+        var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1)) !important;
+  }
+
+  /* 磨砂态：全屏 + 首页 + 高级材质，顶部（无 .navbar-scrolled）背景/模糊/投影/描边
+     归零、壁纸完整露出，滚动超过阈值后恢复玻璃底（阈值见 navbar.ts 的
+     NAVBAR_SCROLL_THRESHOLD，勿在此写死） */
+  html[data-banner-display="fullscreen"]:not(.navbar-scrolled)
+    body.is-home.navbar-blur-enabled
+    .navbar-blur {
+    background-color: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-bottom-color: transparent !important;
+  }
+
+  /* 暗色补丁：上方规则 specificity 低于暗色「卡片磨砂」段，暗色下顶部会被涂回半透明底；
+     本条 :root.dark 前缀抬高特异性压过磨砂段，只需声明 background-color。 */
+  :root.dark[data-banner-display="fullscreen"]:not(.navbar-scrolled)
+    body.is-home.navbar-blur-enabled
+    .navbar-blur {
+    background-color: transparent !important;
+  }
+
+  /* 高级材质关闭：navbar-blur 类恒挂载，退回纯色卡片背景 */
+  body:not(.navbar-blur-enabled) .navbar-blur {
+    background-color: var(--card-bg) !important;
+  }
+
+  /* 纯色态（高级材质关闭，全屏 + 首页）：同一套逻辑——顶部透明、下滑恢复纯色卡片底，
+     否则纯色背景会从首屏就盖住壁纸。过渡见上方共用声明；投影与描边一并归零：
+     透明底上底部残留的 1px 边框会成一条突兀横线 */
+  html[data-banner-display="fullscreen"]:not(.navbar-scrolled)
+    body.is-home:not(.navbar-blur-enabled)
+    .navbar-blur {
+    background-color: transparent !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+  }
+
+  /* 卡片边框和阴影（样式开关）：导航栏仅在「高级材质关闭」的纯色卡片形态下
+     加边框（navbar-blur 恒挂载，磨砂态见上方，不叠加）。全屏首页顶部透明态在
+     高级材质开启/关闭两种形态下都存在，本条命中的边框与投影由上方「透明」规则
+     以更高 specificity 压掉；#navbar 的两层 .navbar-blur（延伸层 + 主层）同时命中，
+     延伸层位于视口上方负区域、常态不可见，两层相接处边框重合为一条线 */
+  body.card-border-enabled:not(.navbar-blur-enabled) .navbar-blur {
+    border: 1px solid var(--line-divider);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  }
+
+  /* 子菜单面板宽度自适应：写死固定宽度会把长名称截成省略号。绝对定位下自动宽度
+     = 收缩适应内容；min 保持短菜单的现有观感，max 封顶（条目仍带 truncate，仅超 max
+     时省略）。上限用定值即可：面板只在 ≥1024px 可见，20rem 远小于视口宽度。
+     left 写在这里而非模板：最右菜单项要反转成右对齐，模板 left-0 会压过分层规则 */
+  .submenu-panel {
+    left: 0;
+    width: auto;
+    min-width: 11rem;
+    max-width: 20rem;
+    /* navbar_blur 关闭：纯色背景，无模糊 */
+    background-color: var(--card-bg) !important;
+    transition:
+      opacity 150ms cubic-bezier(0.4, 0, 0.2, 1),
+      translate 150ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+
+  /* 最右菜单项的面板改为从右往左生长：left-0 会让变宽的面板顶出视口右侧 */
+  #navbar .contents > .group:last-child > .submenu-panel {
+    left: auto;
+    right: 0;
+  }
+
+  /* 伪元素桥接 mt-5 间隙，防止鼠标穿过间隙时 group-hover 丢失 */
+  .submenu-panel::before {
+    content: "";
+    position: absolute;
+    top: -1.25rem;
+    left: 0;
+    right: 0;
+    height: 1.25rem;
+    background: transparent;
+  }
+
+  :root.dark .submenu-panel {
+    background-color: var(--card-bg) !important;
+  }
+
+  /* navbar_blur 开启 */
+  body.navbar-blur-enabled .submenu-panel {
+    background-color: rgb(255 255 255 / 0.62) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+  }
+
+  :root.dark body.navbar-blur-enabled .submenu-panel {
+    background-color: rgb(0 0 0 / 0.65) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+  }
+
+  #navbar-wrapper.backdrop-blur-lg {
+    -webkit-backdrop-filter: blur(16px) !important;
+    backdrop-filter: blur(16px) !important;
+    border-radius: 0 0 var(--radius-large) var(--radius-large);
+  }
+
+  /* 菜单项图标（菜单项元数据 icon，AnnotationSetting 定义，内联 SVG）：
+     保存的 SVG 自带固定 width/height 与 currentColor，此处以 CSS 覆盖尺寸，
+     统一跟随菜单文字字号与颜色（hover 变主题色时图标同步变色） */
+  .nav-menu-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .nav-menu-icon svg,
+  .nav-menu-icon img {
+    width: 1.1em;
+    height: 1.1em;
+  }
+
+  .nav-menu-icon-lg svg,
+  .nav-menu-icon-lg img {
+    width: 1.25em;
+    height: 1.25em;
+  }
+
+  .nav-menu-icon img {
+    object-fit: contain;
+  }
+
+  /* 菜单栏自定义 Logo：等比缩放 + 垂直居中（尺寸由模板 Tailwind 类控制） */
+  .navbar-logo {
+    display: inline-block;
+    vertical-align: middle;
+  }
+
+  /* 桌面端导航栏菜单图标：小屏隐藏（只留文字，避免导航栏拥挤） */
+  @media (max-width: 1279px) {
+    .navbar-icon {
+      display: none !important;
+    }
+  }
+
+  /* 移动端手风琴面板宽度自适应：短菜单保持 10rem 观感、长名称撑开，超 max 由条目
+     truncate 省略。max 取定值而非屏宽百分比，避免内容长时铺满整屏：面板 fixed
+     right-4，18rem 在 320px 最窄屏上仍留 16px 左间距。限定 .float-panel 以免命中
+     抽屉模式的同名 id */
+  #nav-menu-panel.float-panel {
+    width: auto;
+    min-width: 10rem;
+    max-width: 18rem;
+  }
+
+  /* ── 移动端抽屉菜单（NavMenuPanel）──
+     root 是 fixed 全屏容器，整个 root 由 navbar.js 动态 append 到 body 直接
+     子级（脱离 OverlayScrollbars 滚动容器）；开关由 body.nav-menu-open 驱动。
+     ⚠️ 遮罩为纯色（无 backdrop-filter）：全屏 backdrop 模糊在弱内核（X5/旧
+     WebView）上每帧重算整屏模糊，是抽屉开关卡顿的主因；磨砂改由卡片自身承担
+     且跟随「高级材质」（见下方面板磨砂规则） */
+  #nav-menu-root {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+  }
+
+  #nav-menu-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  body.nav-menu-open #nav-menu-overlay {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 注：以下抽屉规则全部限定在 #nav-menu-root 内，避免误作用于手风琴模式
+     （手风琴面板 id 也是 nav-menu-panel，若不加限定会被抽屉的默认隐藏样式
+      opacity:0/translate:110% 命中，导致手风琴点开无反应） */
+  #nav-menu-root #nav-menu-panel {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    width: 20rem;
+    max-width: calc(100vw - 1rem);
+    overflow: hidden;
+    border-radius: var(--radius-large);
+    background-color: var(--card-bg);
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.2);
+    translate: 110% 0;
+    pointer-events: none;
+    /* 只过渡 translate：滑入自带「从右侧进入」的方向感，
+       淡入（opacity）为冗余属性——少一个逐帧重绘项。藏匿靠 110% 平移
+       （平移量 22rem > 面板宽 20rem + 右距 0.5rem，完全移出视口） */
+    transition: translate 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  :root.dark #nav-menu-root #nav-menu-panel {
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
+  }
+
+  /* 抽屉卡片磨砂：跟随「高级材质」（玻璃参数同导航栏/浮层）。遮罩已去全屏模糊，磨砂由
+     卡片自身承担——静止态零成本，仅开合滑动期间采样重算。关闭时保持不透明 --card-bg。 */
+  body.navbar-blur-enabled #nav-menu-root #nav-menu-panel {
+    background-color: rgb(255 255 255 / 0.62);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  :root.dark body.navbar-blur-enabled #nav-menu-root #nav-menu-panel {
+    background-color: rgb(0 0 0 / 0.65);
+  }
+
+  body.nav-menu-open #nav-menu-root #nav-menu-panel {
+    translate: 0 0;
+    pointer-events: auto;
+  }
+
+  /* 抽屉内部布局：头部 + 可滚动菜单区 */
+  #nav-menu-root #nav-menu-panel .nav-drawer-header {
+    flex-shrink: 0;
+  }
+
+  #nav-menu-root #nav-menu-panel .nav-drawer-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* 菜单链接：一级项与组内项同级显示（二级不缩进）；左内边距与高亮竖线间距对称
+    （文字起始 1.1875rem，两侧均 8px）；active 按压内凹；hover 背景变浅 + 左内边距
+     增大（位移感）+ 文字变主题色。 */
+  .nav-drawer-link {
+    @apply relative flex items-center justify-between gap-3 rounded-lg pl-[1.1875rem] pr-3 py-2.5 font-bold text-black/75 transition-all hover:bg-(--btn-plain-bg-hover) hover:pl-[1.375rem] hover:text-(--primary) active:scale-[0.97] active:bg-(--btn-plain-bg-active) dark:text-white/75 dark:hover:text-(--primary);
+  }
+
+  /* 注：菜单项错峰入场动画已移除（打开瞬间 N 个元素各自播动画，与面板滑动叠加
+     成额外逐帧成本）——勿再添加 */
+
+  /* 组间分割线：仅在抽屉内生效 */
+  #nav-menu-root #nav-menu-panel .nav-drawer-divider {
+    margin-left: 0.75rem;
+    margin-right: 0.75rem;
+  }
+
+  /* 当前页高亮：主题色淡背景 + 主题色文字 + 左侧主题色竖线装饰 */
+  .nav-drawer-link.nav-drawer-link-active {
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+    color: var(--primary);
+  }
+
+  .nav-drawer-link.nav-drawer-link-active::before {
+    content: "";
+    position: absolute;
+    left: 0.5rem;
+    top: 50%;
+    translate: 0 -50%;
+    width: 3px;
+    height: 40%;
+    border-radius: 999px;
+    background: var(--primary);
+    transition: left 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* hover 时文字随 pl 右移（1.1875rem → 1.375rem，增量 3px），
+     竖线同步右移 3px（0.5rem → 0.6875rem），保持相对位置 */
+  .nav-drawer-link.nav-drawer-link-active:hover::before {
+    left: 0.6875rem;
+  }
+
+  .nav-drawer-link.nav-drawer-link-active:hover {
+    background: color-mix(in oklab, var(--primary) 18%, transparent);
+  }
+  /* 注：抽屉打开时的滚动锁定由 navbar.js 内联管理（模态框同款，仅
+     body overflow hidden），无 CSS 版本 */
+
+  /* 抽屉打开时隐藏右下角浮动按钮（回顶/首页/评论/自定义）：
+     它们 z-index 999 高于抽屉，会遮挡抽屉右下角；滚动锁定后回顶按钮
+     虽会收起，但首页/评论/自定义按钮仍显示，故统一隐藏 */
+  body.nav-menu-open .floating-controls {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease;
+  }
+
+  /* 桌面端（≥1024px / lg）不使用抽屉，防止跨断点残留；
+     平板（md~lg）与移动端共用抽屉菜单 */
+  @media (min-width: 1024px) {
+    #nav-menu-root #nav-menu-overlay,
+    #nav-menu-root #nav-menu-panel {
+      display: none !important;
+    }
+  }
+}

@@ -1,0 +1,172 @@
+/*
+   components/filters.css — 分组筛选「胶囊池」：横滚渐隐、轨道、滑动浮块、条目与计数徽标。
+   页面（archives / categories / tags / friends / links / skills / timeline / photos /
+   portfolio / bangumis / equipments / moments / wishes）手写池外壳，FilterTab 只输出条目；
+   导航栏「显示设置」面板（DisplaySettings.svelte）复用 .seg-item 基态，故属跨页必需段，
+   由 src/scripts/app.ts 全局引入。
+*/
+@reference "../global.css";
+
+/* ==========================================================================
+   分组筛选「胶囊池」（segmented）：轨道 + 滑动浮块 + 滚动两端渐隐
+   （见 PageHeader.astro 与 FilterTab/FilterTabs.astro 的 segmented 模式；
+   滑块脚本 src/scripts/assets/filter-seg.ts）。
+   结构契约（池外壳由页面手写，组件只输出条目，archives 的「未分类」等
+   池外条目可共用同一条轨道）：
+     <div class="seg-scroll">               横滚容器：溢出时两端渐隐（JS 切类）
+       <div class="seg" data-filter-seg>    轨道（JS 初始化后挂 data-seg-ready）
+         <span class="seg-thumb"></span>    浮块：承载激活底色与滑动动画
+         <a class="seg-item …">…</a>        条目（激活项加 .seg-active）
+       </div>
+     </div>
+   ========================================================================== */
+.seg-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  --seg-mask-w: 1.5rem;
+}
+.seg-scroll::-webkit-scrollbar {
+  display: none;
+}
+.seg-scroll.can-scroll-left {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--seg-mask-w)
+  );
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--seg-mask-w));
+}
+.seg-scroll.can-scroll-right {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    transparent 0,
+    #000 var(--seg-mask-w)
+  );
+  mask-image: linear-gradient(to left, transparent 0, #000 var(--seg-mask-w));
+}
+.seg-scroll.can-scroll-left.can-scroll-right {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--seg-mask-w),
+    #000 calc(100% - var(--seg-mask-w)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--seg-mask-w),
+    #000 calc(100% - var(--seg-mask-w)),
+    transparent 100%
+  );
+}
+
+.seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  /* inline-flex 在横滚容器里防收缩（分类很多时保持一行、由容器横向滚动） */
+  min-width: max-content;
+  padding: 4px;
+  border-radius: 14px;
+  /* 轨道 = 主色 7% 透明层：浅色下是淡主题灰、深色下比卡片略亮，随主题色自适应 */
+  background: color-mix(in oklab, var(--primary) 7%, transparent);
+}
+
+/* 浮块：激活项的主题色底 + 滑动动画均由它承载（条目自身只剩文字）。
+   初始 opacity:0 且不参与过渡——JS 就绪（data-seg-ready）后瞬时显示，
+   配合 .seg-item.seg-active 的兜底底色无叠影（见下） */
+.seg-thumb {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 0;
+  z-index: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  /* 无任何阴影：纯色圆角块，贴合主题的扁平轻量语言。
+     外部投影曾因滚动容器（overflow-x:auto ⇒ overflow-y 计算为 auto）
+     裁剪出现"右下角直角溢出"；顶部内高光是多余的拟物立体感。
+     两者均移除，勿随手补回 */
+  opacity: 0;
+  transition:
+    transform 0.26s cubic-bezier(0.32, 0.72, 0.24, 1),
+    width 0.26s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+.seg[data-seg-ready] .seg-thumb {
+  opacity: 1;
+}
+
+.seg-item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 10px;
+  /* 池项既有 <a>（FilterTabs 导航）也有 <button>（心愿墙客户端筛选）：
+     显式重置按钮默认底/边框/字族，两类元素外观一致 */
+  background: none;
+  font-family: inherit;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease,
+    scale 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+:root.dark .seg-item {
+  color: rgba(255, 255, 255, 0.6);
+}
+.seg-item:hover {
+  color: var(--primary);
+}
+/* dark 下基础色规则为 (0,3,0)，须同特异性补 hover（否则被基础色压住） */
+:root.dark .seg-item:hover {
+  color: var(--primary);
+}
+.seg-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+/* 激活项：JS 就绪前自带底色兜底（无脚本时也能看出选中项）；
+   就绪后底色交给 .seg-thumb（否则点击预移动时会出现两个色块） */
+.seg-item.seg-active {
+  background: var(--primary);
+  color: #fff;
+}
+:root.dark .seg-item.seg-active {
+  color: rgb(0 0 0 / 0.72);
+}
+.seg[data-seg-ready] .seg-item.seg-active {
+  background: transparent;
+}
+
+/* 计数小徽标（FilterTab 在 segmented 模式给 count span 挂 .seg-cnt）：
+   覆盖页面 countClass 的 ml-1（间距由 .seg-item 的 gap 统一提供）；
+   激活时颜色继承（白 / 深色黑） */
+.seg-item .seg-cnt {
+  margin-left: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  opacity: 0.55;
+}
+.seg-item.seg-active .seg-cnt {
+  opacity: 0.9;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb {
+    transition: none;
+  }
+}

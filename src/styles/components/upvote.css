@@ -1,0 +1,30 @@
+/*
+   components/upvote.css — 点赞失败反馈（抖动 + 错误色）：文章页与瞬间卡片共用。
+   src/pages/post.astro 与 src/components/moment/MomentCard.astro 引入。
+
+   本文件由 src/styles/components.css 按页族原样拆出：选择器、声明、书写顺序、
+   注释与 @layer components 归属均与拆分前一致，勿在此调整样式值。
+*/
+@reference "../global.css";
+
+@layer components {
+  /* 点赞失败提示：失败回滚时临时添加、1.2s 后由 JS 移除（抖动 + 红色，无文案）。
+     !important 压过 hover:text-(--primary)；颜色引用 --upvote-error。 */
+  .upvote-failed {
+    color: var(--upvote-error) !important;
+    animation: upvote-failed-shake 0.4s;
+  }
+
+  @keyframes upvote-failed-shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-4px);
+    }
+    75% {
+      transform: translateX(4px);
+    }
+  }
+}
