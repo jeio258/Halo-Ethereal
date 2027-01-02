@@ -9,7 +9,7 @@ body:
         ### 提交前请确认
         - 主题要求 **Halo ≥ 2.28.0**，请先确认 Halo 版本满足要求
         - 请先在 [Issues](../../issues?q=is%3Aissue) 中搜索，避免重复提交
-        - 配置与使用说明可查阅 [主题文档](https://docs.nanzhiy.cn/ethereal/index.html)
+        - 配置与使用说明可查阅 [项目说明](https://github.com/jeio258/Halo-Ethereal#readme)
 
   - type: checkboxes
     attributes:

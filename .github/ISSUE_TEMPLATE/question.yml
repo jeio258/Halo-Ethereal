@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         ### 提问前请确认
-        - 建议先查阅 [主题文档](https://docs.nanzhiy.cn/ethereal/index.html)
+        - 建议先查阅 [项目说明](https://github.com/jeio258/Halo-Ethereal#readme)
         - 请先在 [Issues](../../issues?q=is%3Aissue) 中搜索，常见问题可能已有答案
         - 也可以加入 [主题交流群](https://qm.qq.com/q/onMpJjYvgQ) 讨论
 

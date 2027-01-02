@@ -9,7 +9,7 @@ body:
         ### 提交前请确认
         - 请先在 [Issues](../../issues?q=is%3Aissue) 中搜索，避免重复建议
         - 请说明当前痛点与期望效果，方便评估改动价值
-        - 配置与使用说明可查阅 [主题文档](https://docs.nanzhiy.cn/ethereal/index.html)
+        - 配置与使用说明可查阅 [项目说明](https://github.com/jeio258/Halo-Ethereal#readme)
 
   - type: checkboxes
     attributes:

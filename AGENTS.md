@@ -98,7 +98,7 @@ Ethereal 是一款基于 Astro 构建的 **Halo CMS 主题**：先用 Astro 写�
 <p align="center">一款专为 Halo 打造的 Fuwari 风格增强型主题</p>
 
 ## 更新说明
-欢迎语 + 本次更新概述（一段话）+ 设置键变更提醒 + Issue / 交流群入口
+本次更新概述（一段话）+ 设置键变更提醒
 
 ## <功能名>
 - 新增 …
@@ -120,7 +120,7 @@ Ethereal 是一款基于 Astro 构建的 **Halo CMS 主题**：先用 Astro 写�
 ### PR
 - #<编号> <说明>
 
-**Full Changelog**: https://github.com/AloneNanNan/Halo-Theme-Ethereal/compare/v<旧版本>...v<新版本>
+**Full Changelog**: https://github.com/jeio258/Halo-Ethereal/compare/v<旧版本>...v<新版本>
 ```
 
 **写作规则**：
@@ -131,7 +131,7 @@ Ethereal 是一款基于 Astro 构建的 **Halo CMS 主题**：先用 Astro 写�
 - 去掉代码标识与实现细节（类名、选择器、`srcset`、`th:*` 等），保留必要的专有名词（canonical、SEO、Banner、Halo）；体积 / 耗时等成果数字可以保留。
 - 修复条目写「问题 + 结果」，不要只写方案（方案属于代码注释与提交正文）。
 - 「其它」不带前缀，只放格式化、依赖、README、版本号等维护事项；「设置项迁移」只写配置键 / 分组变更与重新设置的位置。
-- 不写日期与「发现问题 → 修复」过程；条目末尾不加句号；「更新说明」一段话概括本次更新，不逐条罗列功能。
+- 不写日期与「发现问题 → 修复」过程；条目末尾不加句号；「更新说明」一段话概括本次更新，不逐条罗列功能；不写欢迎语。
 
 ## 6. 架构契约
 

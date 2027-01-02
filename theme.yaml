@@ -5,13 +5,13 @@ metadata:
 spec:
   displayName: Ethereal
   author:
-    name: 楠南NanNan
-    website: https://www.nanzhiy.cn
-  description: 一款基于 Fuwari 二次开发，为 Halo 打造的 Fuwari 风格增强型主题。
+    name: jeio258
+    website: https://github.com/jeio258
+  description: 基于 halo-theme-fuwari 二次开发的 Halo 2 Fuwari 风格博客主题。
   logo: /themes/Ethereal/assets/images/logo-512.png
-  homepage: https://github.com/AloneNanNan/halo-theme-ethereal#readme
-  repo: https://github.com/AloneNanNan/halo-theme-ethereal
-  issues: https://github.com/AloneNanNan/halo-theme-ethereal/issues
+  homepage: https://github.com/jeio258/Halo-Ethereal#readme
+  repo: https://github.com/jeio258/Halo-Ethereal
+  issues: https://github.com/jeio258/Halo-Ethereal/issues
   customTemplates:
     page:
       - name: "朋友圈"
@@ -31,8 +31,8 @@ spec:
         file: "about.html"
   settingName: "Ethereal-setting"
   configMapName: "Ethereal-configMap"
-  version: "2.4.4"
+  version: "2.4.5"
   requires: ">=2.25.0"
   license:
     - name: "MIT"
-      url: "https://github.com/AloneNanNan/halo-theme-ethereal/blob/main/LICENSE"
+      url: "https://github.com/jeio258/Halo-Ethereal/blob/main/LICENSE"

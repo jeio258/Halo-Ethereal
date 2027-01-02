@@ -1,13 +1,13 @@
 # 贡献指南
 
-欢迎参与 **Ethereal** 的开发。Ethereal 是基于 Astro 构建的 Halo 主题，构建方式与普通前端项目略有不同，动手前建议先看一下这份说明。
+**Ethereal** 是基于 Astro 构建的 Halo 2 主题，构建产物为 Thymeleaf 模板。本文说明参与开发的流程。
 
-这里只写参与贡献的流程：准备环境、本地自检、提交 PR。构建细节、目录约定、Halo / Thymeleaf 用法以及常见坑统一放在根目录的 [`AGENTS.md`](./AGENTS.md)，修改代码前请先读对应章节。使用 AI 辅助开发时，也请先让工具阅读 AGENTS.md 的「硬规则」，并由你自己把关提交与推送。
+环境准备、本地自检与提交流程见下文；构建细节、目录约定与 Halo/Thymeleaf 约定见 [`AGENTS.md`](./AGENTS.md)。
 
 ## 开始之前
 
 - 小改动（错别字、源码注释、样式微调等）可以直接提 PR。
-- 新功能或较大的改动，建议先开 [Issue](https://github.com/AloneNanNan/halo-theme-ethereal/issues/new/choose) 说明想法，确认方向后再动手。
+- 新功能或较大的改动，建议先开 [Issue](https://github.com/jeio258/Halo-Ethereal/issues/new/choose) 说明想法，确认方向后再动手。
 - Bug 反馈请使用 Issue 模板；使用上的问题可以到 [QQ 交流群](https://qm.qq.com/q/onMpJjYvgQ) 讨论。
 
 ## 快速开始
@@ -16,7 +16,7 @@
 
 ```bash
 # 克隆项目（Fork 后请 clone 你自己的仓库）
-git clone https://github.com/AloneNanNan/halo-theme-ethereal.git
+git clone https://github.com/jeio258/Halo-Ethereal.git
 cd halo-theme-ethereal
 
 # 安装依赖
